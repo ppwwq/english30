@@ -69,19 +69,16 @@ npm run check
 npm test
 ```
 
-首次运行浏览器检查时安装 Playwright 和 Chromium，然后保持 `npm start` 运行：
+首次运行浏览器检查时安装 Playwright 和 Chromium，可使用一键隔离端口跑全部或指定浏览器套件：
 
 ```sh
 npm install --no-save --package-lock=false playwright
 npx playwright install chromium
-npm run test:pastpaper
-npm run test:papers
-npm run test:study
-npm run test:player
-npm run test:platform
-npm run test:journey
-npm run test:accounts
+npm run test:browser
+# 或只跑指定套件：node scripts/test-browser.mjs account-workflow performance-guards
 ```
+
+账号存储配额默认单账号上限 2 GiB，单 Durable Object 全局上限 8 GiB；登录、恢复和删号密码校验均启用限流，静态哈希页图和音频通过 `web/_headers` 启用长期缓存。
 
 可用 `TEST_URL` 检查另一个部署网址，用 `PLAYWRIGHT_PACKAGE` 和 `CHROMIUM_EXECUTABLE` 指定已有浏览器环境。浏览器测试使用独立上下文，不应指向含真实学习纪录的个人浏览器配置。测试产物放在 `tests/artifacts/`，不进入 Git。
 
