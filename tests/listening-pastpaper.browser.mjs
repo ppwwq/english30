@@ -64,11 +64,11 @@ try {
       assert.equal(await page.locator('body').getAttribute('data-listening-mode'), 'papers');
       assert.equal(await page.locator('#paper-host').isVisible(), false);
       assert.equal(await page.locator('#listening-panel').isVisible(), true);
-      await page.locator('#practice-year').selectOption('2013');
+      await page.locator('#practice-year').selectOption('2013', { force: true });
       await ready(page, '2013');
-      await page.locator('#practice-part').selectOption('B1');
+      await page.locator('#practice-part').selectOption('B1', { force: true });
       await ready(page, 'Part B1');
-      await page.locator('#practice-task').selectOption('6');
+      await page.locator('#practice-task').selectOption('6', { force: true });
       await ready(page, 'Task 6');
       assert.match(await page.locator('#lesson-title').textContent(), /2013.*Part B1.*Task 6/);
       assert.equal(await page.locator('#practice-page').inputValue(), '2');
@@ -95,7 +95,7 @@ try {
       );
       assert.equal(await page.locator('.question-input').first().inputValue(), 'original draft kept');
       assert.equal(await page.locator('#practice-year').inputValue(), '2025');
-      assert.equal(await page.locator('#practice-picker').isVisible(), true);
+      assert.equal(await page.locator('#practice-picker').isVisible(), false);
       assert.equal(new URL(page.url()).hash, '#listening');
       assert.equal(await page.locator('#audio').evaluate((audio) => audio.paused), true);
       await page.evaluate(() => {
@@ -134,7 +134,7 @@ try {
   await check(
     'library document browsing keeps its Paper selection independently of listening practice',
     async (page) => {
-      await page.locator('#practice-year').selectOption('2013');
+      await page.locator('#practice-year').selectOption('2013', { force: true });
       await ready(page, '2013');
       await page.locator('#home-back').click();
       await page.locator('.main-navigation [data-view=library]').tap();
@@ -166,9 +166,9 @@ try {
       await waiting;
       await route.continue().catch(() => {});
     });
-    await page.locator('#practice-year').selectOption('2013');
+    await page.locator('#practice-year').selectOption('2013', { force: true });
     await requested;
-    await page.locator('#practice-year').selectOption('2014');
+    await page.locator('#practice-year').selectOption('2014', { force: true });
     await ready(page, '2014');
     release();
     await page.waitForTimeout(500);
@@ -212,9 +212,9 @@ try {
   await check(
     'Sample discloses missing audio and restores all practice controls when returning to a real paper',
     async (page) => {
-      await page.locator('#practice-year').selectOption('2012');
+      await page.locator('#practice-year').selectOption('2012', { force: true });
       await ready(page, '2012');
-      await page.locator('#practice-variant').selectOption('sample');
+      await page.locator('#practice-variant').selectOption('sample', { force: true });
       await page.waitForFunction(() =>
         document.querySelector('#lesson-title').textContent.includes('Sample'),
       );
@@ -222,7 +222,7 @@ try {
       assert.equal(await page.locator('#submit-answers').isDisabled(), true);
       assert.equal(await page.locator('#audio').getAttribute('src'), null);
       assert.match(await page.locator('#status').textContent(), /缺失|不匹配/);
-      await page.locator('#practice-variant').selectOption('exam');
+      await page.locator('#practice-variant').selectOption('exam', { force: true });
       await ready(page, '2012 正式卷');
       for (const id of ['play-pause', 'seek'])
         assert.equal(await page.locator(`#${id}`).isDisabled(), false, `${id} must recover after Sample`);

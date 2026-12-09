@@ -34,7 +34,7 @@ try {
   const captions = page.locator('#paper-float-transcript');
   assert.equal(await captions.isVisible(), false);
   assert.equal(await page.locator('input[type=file]').count(), 0, 'study site offers bundled DSE materials');
-  await page.locator('#practice-task').selectOption('2');
+  await page.locator('#practice-task').selectOption('2', { force: true });
   await ready();
   await page.locator('.question-input').first().fill('my unfinished response');
   await page.reload();
@@ -42,7 +42,7 @@ try {
   assert.equal(await page.locator('#practice-task').inputValue(), '2');
   assert.equal(await page.locator('.question-input').first().inputValue(), 'my unfinished response');
   assert.equal(await page.evaluate(() => localStorage.getItem('english30-records-v1')), null);
-  await page.locator('#practice-task').selectOption('1');
+  await page.locator('#practice-task').selectOption('1', { force: true });
   await answerConfirmation(page, '切换材料');
   await ready();
   const paper = page.locator('#practice-image');
@@ -137,7 +137,7 @@ try {
   assert.ok((await sheet.boundingBox()).height > normalHeight + 20);
   await upper.press('End');
   assert.equal(await titleSpace.getAttribute('inert'), '');
-  assert.equal(await controlsSpace.getAttribute('inert'), '');
+  assert.equal(await controlsSpace.getAttribute('inert'), null, 'the hidden picker reserves no controls');
   await assertOrdinaryLayout();
   const raisedBounds = await upper.boundingBox();
   const raisedPoint = {
@@ -152,8 +152,9 @@ try {
   });
   await resizeTouch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await resizeTouch.detach();
-  assert.ok((await controlsSpace.boundingBox()).height >= 22, 'touch drag restores space in reverse order');
-  assert.equal(await titleSpace.getAttribute('inert'), '');
+  assert.equal((await controlsSpace.boundingBox()).height, 0, 'the duplicate picker keeps no empty row');
+  assert.ok((await titleSpace.boundingBox()).height >= 22, 'touch drag restores the visible heading');
+  assert.equal(await titleSpace.getAttribute('inert'), null);
   await upper.press('Home');
   assert.equal(await titleSpace.getAttribute('inert'), null);
   assert.equal(await controlsSpace.getAttribute('inert'), null);

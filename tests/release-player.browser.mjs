@@ -177,7 +177,7 @@ try {
     await page.waitForTimeout(250);
     assert.equal(await page.locator('#submit-answers').isDisabled(), false);
     assert.equal(await page.locator('#mark-moment').isDisabled(), false);
-    await page.locator('#practice-task').selectOption('2');
+    await page.locator('#practice-task').selectOption('2', { force: true });
     await ready(page);
     assert.equal((await state(page)).paused, true);
     assert.equal(await page.locator('#play-pause').getAttribute('aria-label'), '播放');

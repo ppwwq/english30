@@ -241,7 +241,7 @@ try {
   await check(
     'unverified original answers remain pending instead of wrong, and explicit save restores answers, self-check and marks',
     async (page, result) => {
-      await page.locator('#practice-year').selectOption('2013');
+      await page.locator('#practice-year').selectOption('2013', { force: true });
       await ready(page, '2013');
       await page.locator('.question-input').first().fill('my original paper answer');
       await review(page);

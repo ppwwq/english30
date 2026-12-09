@@ -19,9 +19,9 @@ try {
   await page.reload();
   await page.waitForFunction(() => !document.querySelector('#play-pause').disabled);
   assert.doesNotMatch(await page.locator('#session-save-status').textContent(), /^已保存/);
-  await page.locator('#practice-year').selectOption('2012');
+  await page.locator('#practice-year').selectOption('2012', { force: true });
   await page.waitForFunction(() => !document.querySelector('#play-pause').disabled);
-  await page.locator('#practice-variant').selectOption('sample');
+  await page.locator('#practice-variant').selectOption('sample', { force: true });
   await page.waitForFunction(() => document.querySelector('#lesson-title').textContent.includes('Sample'));
   assert.equal(await page.locator('#time-total').textContent(), '—');
   assert.equal(await page.locator('#time-current').textContent(), '0:00');
@@ -30,7 +30,7 @@ try {
   assert.equal(await page.locator('#practice-year').inputValue(), '2012');
   assert.equal(await page.locator('#play-pause').isDisabled(), true);
   assert.equal(await page.locator('#original-responses .question-input').count(), 0);
-  await page.locator('#practice-variant').selectOption('exam');
+  await page.locator('#practice-variant').selectOption('exam', { force: true });
   await page.waitForFunction(() => !document.querySelector('#play-pause').disabled);
   assert.equal(await page.locator('#practice-part option[value=B2]').count(), 0);
   console.log('PASS fresh save state, Sample identity and read-only sources, A+B1 scope');

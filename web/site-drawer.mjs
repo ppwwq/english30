@@ -170,7 +170,19 @@ export function openSiteDrawer(dialog, body, getContext) {
   toggleRegisterBtn.type = 'button';
   toggleRegisterBtn.className = 'button-secondary';
   toggleRegisterBtn.textContent = '注册';
-  guestActions.append(toggleLoginBtn, toggleRegisterBtn);
+  const returnAccountBtn = document.createElement('button');
+  returnAccountBtn.type = 'button';
+  returnAccountBtn.className = 'button-secondary';
+  returnAccountBtn.textContent = '返回账号页面';
+  returnAccountBtn.hidden = true;
+  returnAccountBtn.addEventListener('click', () => {
+    dialog.close();
+    const target =
+      document.querySelector('#account-host input:not([readonly]):not([disabled])') ||
+      document.querySelector('#account-host h1');
+    target?.focus({ preventScroll: true });
+  });
+  guestActions.append(toggleLoginBtn, toggleRegisterBtn, returnAccountBtn);
   guestRow.append(guestInfo, guestActions);
 
   const form = document.createElement('form');
@@ -462,6 +474,7 @@ export function openSiteDrawer(dialog, body, getContext) {
       openPaperBtn.hidden = view === 'listening' && (opts.mode || 'papers') === 'papers';
       void navPromise?.then((res) => {
         if (res === false) syncNavUI({ animate: false });
+        syncAccountUI();
         void syncPaperUI();
       });
       return;
@@ -524,11 +537,11 @@ export function openSiteDrawer(dialog, body, getContext) {
 
   const paperSection = document.createElement('section');
   paperSection.className = 'site-drawer-section site-drawer-paper';
-  paperSection.setAttribute('aria-label', '选择真题');
+  paperSection.setAttribute('aria-label', '选择听力真题');
 
   const paperHeading = document.createElement('h3');
   paperHeading.className = 'site-drawer-heading';
-  paperHeading.textContent = '选择真题';
+  paperHeading.textContent = '选择听力真题';
 
   const paperGrid = document.createElement('div');
   paperGrid.className = 'site-drawer-paper-grid';
@@ -555,10 +568,17 @@ export function openSiteDrawer(dialog, body, getContext) {
       if (field === 'year') values.sort((a, b) => b - a);
       if (field === 'task') values.sort((a, b) => a - b);
       const sel = paperSelects[field];
-      sel.replaceChildren(...values.map((v) => new Option(formatOptionLabel(field, v), String(v))));
+      sel.replaceChildren(
+        ...values.map((v) => {
+          const readOnly =
+            field === 'variant' && matches.filter((e) => e.variant === v).every((e) => e.missingAudio);
+          return new Option(formatOptionLabel(field, v) + (readOnly ? ' · 只读' : ''), String(v));
+        }),
+      );
       sel.value = String(paperSelected[field]);
       sel.disabled = false;
     });
+    openPaperBtn.textContent = paperSelected.missingAudio ? '查看听力原卷（只读）' : '进入听力练习';
   }
 
   function isListeningPapersView() {
@@ -620,7 +640,7 @@ export function openSiteDrawer(dialog, body, getContext) {
   openPaperBtn.type = 'button';
   openPaperBtn.className = 'button-primary';
   openPaperBtn.dataset.drawerOpenPaper = '';
-  openPaperBtn.textContent = '进入所选真题';
+  openPaperBtn.textContent = '进入听力练习';
   openPaperBtn.addEventListener('click', async () => {
     await ensurePaperCatalogue();
     if (!paperSelected) return;
@@ -641,7 +661,8 @@ export function openSiteDrawer(dialog, body, getContext) {
     if (paperEntries) return paperEntries;
     paperPromise ||= loadPracticeCatalogue()
       .then((data) => {
-        paperEntries = (data.lessons || []).filter((e) => !e.missingAudio);
+        // Match the listening workspace's A/B1 scope, including read-only Sample papers.
+        paperEntries = (data.lessons || []).filter((e) => ['A', 'B1'].includes(e.part));
         paperSelected =
           paperEntries.find((e) => e.year === 2025 && e.part === 'A' && e.task === 1) ||
           paperEntries[0] ||
@@ -693,6 +714,10 @@ export function openSiteDrawer(dialog, body, getContext) {
   body.replaceChildren(accountCard, navSection, paperSection, backdropDetails);
 
   function syncAccountUI() {
+    const onAccount = (getContext?.()?.getView?.()?.view || document.body.dataset.view) === 'account';
+    toggleLoginBtn.hidden = toggleRegisterBtn.hidden = onAccount;
+    returnAccountBtn.hidden = !onAccount;
+    if (onAccount) authMode = null;
     const accountState = getContext?.()?.account?.state();
     const user = accountState?.user || null;
     if (user && !accountState.expired) {
@@ -751,7 +776,7 @@ export function openSiteDrawer(dialog, body, getContext) {
       const readingTextBtn = document.createElement('button');
       readingTextBtn.type = 'button';
       readingTextBtn.className = 'button-secondary';
-      readingTextBtn.textContent = '文本精读';
+      readingTextBtn.textContent = '证据专项练习';
       readingTextBtn.addEventListener('click', () => go('reading'));
       quicks.push(readingTextBtn);
     }

@@ -95,8 +95,8 @@ try {
   const avatar = p.getByRole('link', { name: `我的答卷（${user}）`, exact: true });
   assert.equal(await avatar.textContent(), 'S');
   await p.locator('[data-view=listening]').click();
-  await p.locator('#practice-part').selectOption('B1');
-  await p.locator('#practice-task').selectOption('6');
+  await p.locator('#practice-part').selectOption('B1', { force: true });
+  await p.locator('#practice-task').selectOption('6', { force: true });
   await p.waitForFunction(
     () =>
       document.querySelector('#lesson-meta').textContent.includes('Task 6') &&

@@ -29,7 +29,7 @@ const ready = () =>
   page.waitForFunction(() => !document.getElementById('play-pause').disabled, { timeout: 30000 });
 try {
   await page.goto(base + '/#listening');
-  await page.locator('#practice-year').waitFor({ timeout: 8000 });
+  await page.locator('#practice-year').waitFor({ state: 'attached', timeout: 8000 });
   await ready();
   await check('all original years retain Year Part Task selection in focused player', async () => {
     assert.equal(await page.locator('#practice-year option').count(), 14);
@@ -44,7 +44,7 @@ try {
   await check(
     'unverified answers stay pending and self-assessment persists without fake auto score',
     async () => {
-      await page.locator('#practice-year').selectOption('2023');
+      await page.locator('#practice-year').selectOption('2023', { force: true });
       await ready();
       await page.locator('.question-input').first().fill('my answer');
       await page.locator('#play-pause').tap();
@@ -74,23 +74,23 @@ try {
     },
   );
   await check('B1 original Task has long response and shared listening context', async () => {
-    await page.locator('#practice-part').selectOption('B1');
+    await page.locator('#practice-part').selectOption('B1', { force: true });
     await ready();
-    await page.locator('#practice-task').selectOption('6');
+    await page.locator('#practice-task').selectOption('6', { force: true });
     await ready();
     assert.equal(await page.locator('textarea.question-input').count(), 1);
     assert.match(await page.locator('#lesson-meta').textContent(), /共用/);
     assert.equal(await page.locator('#practice-task').inputValue(), '6');
   });
   await check('Sample with missing original audio cannot submit or play stale audio', async () => {
-    await page.locator('#practice-year').selectOption('2012');
+    await page.locator('#practice-year').selectOption('2012', { force: true });
     await ready();
-    await page.locator('#practice-variant').selectOption('sample');
+    await page.locator('#practice-variant').selectOption('sample', { force: true });
     await page.waitForFunction(() => document.getElementById('play-pause').disabled);
     assert.equal(await page.locator('#submit-answers').isDisabled(), true);
     assert.match(await page.locator('#status').textContent(), /音频/);
     assert.equal(await page.locator('#audio').getAttribute('src'), null);
-    await page.locator('#practice-variant').selectOption('practice');
+    await page.locator('#practice-variant').selectOption('practice', { force: true });
     await ready();
     assert.equal(await page.locator('#submit-answers').isDisabled(), true);
     await page.locator('#play-pause').tap();

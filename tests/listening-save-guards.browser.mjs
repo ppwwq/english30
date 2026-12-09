@@ -58,7 +58,7 @@ try {
       const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('english30-records-v1')));
       assert.equal(saved.at(-1).attempts[0].results.q1.answer, 'my first answer');
       assert.equal(saved.at(-1).attempts.length, 1);
-      await page.locator('#practice-task').selectOption('2');
+      await page.locator('#practice-task').selectOption('2', { force: true });
       assert.match(await answerConfirmation(page, '取消'), /切换材料/);
       assert.equal(await page.locator('#practice-task').inputValue(), '1');
       assert.equal(await page.locator('#answer-q1').inputValue(), 'keep my unsubmitted retest');
@@ -72,8 +72,8 @@ try {
       await ready(page, 'listening');
       await submit(page);
       assert.equal(await page.locator('#session-save').isDisabled(), false);
-      await page.locator('#change-paper').click();
-      await page.locator('#practice-task').selectOption('2');
+
+      await page.locator('#practice-task').selectOption('2', { force: true });
       await answerConfirmation(page, '切换材料');
       await page.waitForFunction(
         () =>

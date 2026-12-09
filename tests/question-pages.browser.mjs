@@ -16,7 +16,7 @@ try {
     waitUntil: 'domcontentloaded',
     timeout: 30000,
   });
-  await page.locator('#practice-year').selectOption('2024');
+  await page.locator('#practice-year').selectOption('2024', { force: true });
   const ready = () =>
     page.waitForFunction(
       () =>

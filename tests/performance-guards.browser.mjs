@@ -126,7 +126,7 @@ try {
     await openZoom();
     const baseline = await countDocPointerDown();
     for (const task of ['2', '3', '1']) {
-      await page.locator('#practice-task').selectOption(task);
+      await page.locator('#practice-task').selectOption(task, { force: true });
       if (
         await page
           .getByRole('dialog')

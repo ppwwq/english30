@@ -14,8 +14,8 @@ allowBeforeUnload(page);
 try {
   await page.goto(`${process.env.TEST_URL || 'http://127.0.0.1:4175'}/#listening`);
   await page.waitForFunction(() => !document.querySelector('#play-pause').disabled);
-  await page.locator('#practice-part').selectOption('B1');
-  await page.locator('#practice-task').selectOption('5');
+  await page.locator('#practice-part').selectOption('B1', { force: true });
+  await page.locator('#practice-task').selectOption('5', { force: true });
   await page.waitForFunction(
     () =>
       document.querySelector('#lesson-title').textContent.includes('Task 5') &&

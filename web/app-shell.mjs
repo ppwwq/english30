@@ -375,7 +375,8 @@ async function navigate(view, options = {}) {
   homeAvatar.hidden = !home;
   document.getElementById('home-back').hidden = home;
   document.getElementById('change-paper').setAttribute('aria-expanded', 'false');
-  document.getElementById('practice-picker').hidden = !listening || practice;
+  // The right drawer owns the visible picker; keep the old controls hidden for selection-state sync.
+  document.getElementById('practice-picker').hidden = true;
   const listeningPanel = document.getElementById('listening-panel');
   const viewHost = accountPage
     ? accountHost
@@ -418,10 +419,12 @@ async function navigate(view, options = {}) {
     // data-view-styles-pending BEFORE mounting DOM so WebKit never caches stale visibility:hidden.
     const stylesReady = loadViewStyles(view);
     if (accountPage) {
-      const moduleReady = accountView ? null : (accountViewPromise ||= import('./account-view.mjs').catch((error) => {
-        accountViewPromise = null;
-        throw error;
-      }));
+      const moduleReady = accountView
+        ? null
+        : (accountViewPromise ||= import('./account-view.mjs').catch((error) => {
+            accountViewPromise = null;
+            throw error;
+          }));
       const [, mod] = await Promise.all([stylesReady, moduleReady]);
       if (request !== generation) return;
       document.body.removeAttribute('data-view-styles-pending');
@@ -479,10 +482,12 @@ async function navigate(view, options = {}) {
     } else if (readingPaperView) {
       const loader = readingPaper
         ? null
-        : (readingPaperPromise ||= Promise.all([import('./reading-paper.mjs'), loadPaperCatalogue()]).catch((error) => {
-            readingPaperPromise = null;
-            throw error;
-          }));
+        : (readingPaperPromise ||= Promise.all([import('./reading-paper.mjs'), loadPaperCatalogue()]).catch(
+            (error) => {
+              readingPaperPromise = null;
+              throw error;
+            },
+          ));
       const [, loaded] = await Promise.all([stylesReady, loader]);
       if (request !== generation) return;
       document.body.removeAttribute('data-view-styles-pending');
@@ -513,12 +518,12 @@ async function navigate(view, options = {}) {
       if (request !== generation) return;
       document.body.removeAttribute('data-view-styles-pending');
       if (!reading)
-        reading = await (readingMount ||= Promise.resolve(mod.mountReading({ host: readingHost, bridge })).catch(
-          (error) => {
-            readingMount = null;
-            throw error;
-          },
-        ));
+        reading = await (readingMount ||= Promise.resolve(
+          mod.mountReading({ host: readingHost, bridge }),
+        ).catch((error) => {
+          readingMount = null;
+          throw error;
+        }));
       if (request !== generation) return;
       await reading.show(view, options);
     } else {
@@ -532,7 +537,11 @@ async function navigate(view, options = {}) {
       const [, mod] = await Promise.all([
         stylesReady,
         loader,
-        needsListening ? loadListening().then((m) => m.prepareCatalogue()).catch(() => {}) : null,
+        needsListening
+          ? loadListening()
+              .then((m) => m.prepareCatalogue())
+              .catch(() => {})
+          : null,
       ]);
       if (request !== generation) return;
       document.body.removeAttribute('data-view-styles-pending');
@@ -574,7 +583,8 @@ async function navigate(view, options = {}) {
       document.body.removeAttribute('data-view-styles-pending');
       showViewLoading(null);
       if (
-        (previousView !== view || options.focusAfterRetry) && !home &&
+        (previousView !== view || options.focusAfterRetry) &&
+        !home &&
         (document.activeElement === document.body || document.activeElement === previousFocus)
       ) {
         if (accountPage && !errorNotice) {
