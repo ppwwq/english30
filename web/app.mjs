@@ -16,6 +16,7 @@ import {
   listeningAttemptKey,
   listeningRecordThrough,
   listeningErrorLabels,
+  formatTime,
 } from './core.mjs';
 import { bookFor, loadBooks } from './answer-books.mjs';
 import { paperSaveInfo } from './account-render.mjs';
@@ -89,10 +90,6 @@ let savedRecord = null,
   attemptStart = null,
   navigationUsed = false;
 const phaseNames = { first: '首听作答', review: '逐句精听', retest: '无字幕复测' };
-const formatTime = (n) => {
-  n = Math.max(0, Number.isFinite(n) ? n : 0);
-  return `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
-};
 function status(message, error = false) {
   $('status').textContent = message;
   $('status').classList.toggle('is-error', error);

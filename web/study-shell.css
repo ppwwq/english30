@@ -165,10 +165,7 @@ body:not([data-view='library']) .app-header {
   max-width: none;
   width: 100%;
   margin-inline: 0;
-  --header-inset: max(
-    var(--page-gutter, 20px),
-    calc((100% - var(--page-inner-max, 1500px)) / 2)
-  );
+  --header-inset: max(var(--page-gutter, 20px), calc((100% - var(--page-inner-max, 1500px)) / 2));
   padding-left: max(var(--header-inset), env(safe-area-inset-left));
   padding-right: max(var(--header-inset), env(safe-area-inset-right));
 }
@@ -197,7 +194,7 @@ body[data-view='listening'] .app-header {
   }
 }
 @media (hover: none) and (pointer: coarse) {
-  :is(.transport-button, .loop-button, .moment-button, .play-button) {
+  :is(.transport-button, .loop-button, .play-button) {
     min-width: 44px;
     min-height: 44px;
   }

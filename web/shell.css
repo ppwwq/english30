@@ -3,7 +3,6 @@
 body[data-view='home'] {
   --home-width: 66rem;
   --home-gutter: clamp(16px, 4vw, 52px);
-  --home-rule: color-mix(in srgb, var(--ink) 24%, var(--canvas-bg));
   --page-gutter: var(--home-gutter);
   --page-inner-max: var(--home-width);
 }
@@ -290,9 +289,9 @@ body[data-view='home'] :focus-visible {
 .site-settings-open:is(:hover, :focus-visible) {
   background: var(--pine-light);
 }
-.theme-toggle {
+.theme-toggle,
+.site-settings-open {
   position: relative;
-  order: 98;
   display: grid;
   place-items: center;
   flex: none;
@@ -303,6 +302,9 @@ body[data-view='home'] :focus-visible {
   border-radius: 50%;
   background: var(--surface);
   color: var(--ink);
+}
+.theme-toggle {
+  order: 98;
   overflow: visible;
 }
 .theme-toggle::after {
@@ -374,18 +376,7 @@ html[data-theme='dark'] .theme-sun-rays {
   }
 }
 .site-settings-open {
-  position: relative;
   order: 99;
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--ink);
 }
 .site-settings-open[data-signed-in]::after {
   content: '';

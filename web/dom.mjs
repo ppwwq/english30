@@ -8,7 +8,7 @@ export function createElement(tag, className, text) {
 export function createButton(label, action, className = 'button-quiet') {
   const button = createElement('button', className, label);
   button.type = 'button';
-  button.addEventListener('click', action);
+  if (action) button.addEventListener('click', action);
   return button;
 }
 

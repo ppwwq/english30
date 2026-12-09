@@ -56,7 +56,7 @@ export function dateKey(date = new Date()) {
   const part = (name) => parts.find((p) => p.type === name).value;
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
-function plusDays(date, days) {
+export function plusDays(date, days) {
   return new Date(Date.parse(date + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10);
 }
 export function emptyStudyState(today = dateKey()) {
@@ -462,7 +462,7 @@ export function summariseRecords(records) {
   }
   return out;
 }
-function storageDefault() {
+export function storageDefault() {
   try {
     return globalThis.localStorage;
   } catch {

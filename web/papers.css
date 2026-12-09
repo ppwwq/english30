@@ -549,15 +549,13 @@ body[data-view='library'] .app-shell {
   }
 }
 
-html[data-theme='dark'] .paper-pill,
 html[data-theme='dark'] .paper-word-detail,
 html[data-theme='dark'] .paper-sentence.is-current,
 html[data-theme='dark'] .paper-transport button[aria-pressed='true'] {
   background: var(--pine-light);
   color: var(--ink);
 }
-html[data-theme='dark'] .paper-transport > button:hover,
-html[data-theme='dark'] .paper-mark-btn[aria-pressed='true'] {
+html[data-theme='dark'] .paper-transport > button:hover {
   background: var(--surface-elevated);
   color: var(--ink);
 }

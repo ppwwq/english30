@@ -1,5 +1,6 @@
 import { confirmAction } from './confirmation.mjs';
 import { validatePaperInk } from './core.mjs';
+import { createButton } from './dom.mjs';
 import { inkIcon } from './ink-icons.mjs';
 import { mountPaperInk } from './paper-ink.mjs';
 import { markSeen, seenMaterials } from './paper-recovery.mjs';
@@ -38,14 +39,7 @@ function loadPageText(sourceId) {
   return pageTextCache.get(sourceId);
 }
 
-function button(text, action, className = 'button-secondary') {
-  const node = document.createElement('button');
-  node.type = 'button';
-  node.className = className;
-  node.textContent = text;
-  node.onclick = action;
-  return node;
-}
+const button = (text, action, className = 'button-secondary') => createButton(text, action, className);
 
 function setOptions(select, options, value) {
   select.replaceChildren(...options.map(([id, label]) => new Option(label, id)));

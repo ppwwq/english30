@@ -1,8 +1,7 @@
+import { formatTime as clock } from './core.mjs';
 import { escapeHtml as escape } from './dom.mjs';
 import { studyStore } from './training-core.mjs';
 import { paperDrillSentences, createPaperDrill } from './paper-study-core.mjs';
-
-const clock = (value) => `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, '0')}`;
 
 export function mountPaperStudy({
   host,

@@ -1,3 +1,5 @@
+import { sha256Hex } from './core.mjs';
+
 function mediaEvent(audio, name, signal, start) {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
@@ -110,6 +112,5 @@ export async function matchesPackagedRecording(src, duration, signal) {
   if (!response.ok) throw new Error('原音核对失败。');
   const bytes = await response.arrayBuffer();
   if (bytes.byteLength !== expected.bytes) return false;
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  return Array.from(hash, (n) => n.toString(16).padStart(2, '0')).join('') === expected.sha256;
+  return (await sha256Hex(bytes)) === expected.sha256;
 }

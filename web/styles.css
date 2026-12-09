@@ -1,24 +1,9 @@
 @charset "UTF-8";
 :root {
   color-scheme: light;
-  --paper: #f4f1e8;
-  --surface: #fffdf7;
-  --surface-muted: #eeeade;
-  --ink: #263c34;
-  --ink-soft: #627067;
-  --pine: #23483d;
-  --pine-light: #e8eee6;
-  --line: #dcded1;
-  --gold: #bc8b2d;
-  --gold-soft: #fff1c8;
-  --blue: #d7e9ee;
-  --heard: #4b7797;
-  --unknown: #a76548;
   --error: #994a35;
-  --radius: 16px;
   --ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --reading: Georgia, 'Times New Roman', serif;
-  --player-space: 158px;
 }
 * {
   box-sizing: border-box;
@@ -981,22 +966,11 @@ input[type='range'] {
   --on-primary: #fffdf6;
   --primary-hover: #36362e;
   --focus-ring: #24241f;
-  --shadow-none: none;
-  --shadow-control:
-    0 1px 2px rgb(22 44 68 / 6%),
-    0 8px 24px -10px rgb(22 44 68 / 12%);
-  --shadow-popover:
-    0 2px 6px rgb(22 44 68 / 8%),
-    0 10px 24px -8px rgb(22 44 68 / 14%);
-  --shadow-window:
-    0 2px 6px rgb(22 44 68 / 8%),
-    0 10px 24px -10px rgb(22 44 68 / 13%);
-  --shadow-window-active:
-    0 4px 10px rgb(22 44 68 / 9%),
-    0 16px 36px -12px rgb(22 44 68 / 18%);
-  --shadow-modal:
-    0 6px 14px rgb(22 44 68 / 10%),
-    0 22px 48px -14px rgb(22 44 68 / 22%);
+  --shadow-control: 0 1px 2px rgb(22 44 68 / 6%), 0 8px 24px -10px rgb(22 44 68 / 12%);
+  --shadow-popover: 0 2px 6px rgb(22 44 68 / 8%), 0 10px 24px -8px rgb(22 44 68 / 14%);
+  --shadow-window: 0 2px 6px rgb(22 44 68 / 8%), 0 10px 24px -10px rgb(22 44 68 / 13%);
+  --shadow-window-active: 0 4px 10px rgb(22 44 68 / 9%), 0 16px 36px -12px rgb(22 44 68 / 18%);
+  --shadow-modal: 0 6px 14px rgb(22 44 68 / 10%), 0 22px 48px -14px rgb(22 44 68 / 22%);
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -1021,21 +995,11 @@ input[type='range'] {
   --on-primary: #121418;
   --primary-hover: #ffffff;
   --focus-ring: #9ec5ff;
-  --shadow-control:
-    0 1px 2px rgb(0 0 0 / 18%),
-    0 6px 16px -8px rgb(0 0 0 / 26%);
-  --shadow-popover:
-    0 2px 6px rgb(0 0 0 / 24%),
-    0 10px 24px -8px rgb(0 0 0 / 34%);
-  --shadow-window:
-    0 4px 12px rgb(0 0 0 / 28%),
-    0 14px 32px -10px rgb(0 0 0 / 38%);
-  --shadow-window-active:
-    0 6px 16px rgb(0 0 0 / 34%),
-    0 18px 40px -12px rgb(0 0 0 / 44%);
-  --shadow-modal:
-    0 8px 20px rgb(0 0 0 / 38%),
-    0 24px 52px -14px rgb(0 0 0 / 48%);
+  --shadow-control: 0 1px 2px rgb(0 0 0 / 18%), 0 6px 16px -8px rgb(0 0 0 / 26%);
+  --shadow-popover: 0 2px 6px rgb(0 0 0 / 24%), 0 10px 24px -8px rgb(0 0 0 / 34%);
+  --shadow-window: 0 4px 12px rgb(0 0 0 / 28%), 0 14px 32px -10px rgb(0 0 0 / 38%);
+  --shadow-window-active: 0 6px 16px rgb(0 0 0 / 34%), 0 18px 40px -12px rgb(0 0 0 / 44%);
+  --shadow-modal: 0 8px 20px rgb(0 0 0 / 38%), 0 24px 52px -14px rgb(0 0 0 / 48%);
 }
 body {
   background: var(--canvas-bg);

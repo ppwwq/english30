@@ -1,4 +1,5 @@
 import { activeAccount, scopedKey } from './account-scope.mjs';
+import { sha256Hex } from './core.mjs';
 import { validatePaperInk } from './core.mjs';
 
 const draftKey = scopedKey('english30-reading-paper-tab');
@@ -68,10 +69,7 @@ export async function clearReadingStorage(owner = activeAccount?.id) {
 }
 
 const hashPattern = /^[a-f0-9]{64}$/;
-const hashBlob = async (blob) =>
-  [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))]
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('');
+const hashBlob = async (blob) => sha256Hex(await blob.arrayBuffer());
 
 export async function readReadingInkFile(hash, owner = activeAccount?.id) {
   if (!hashPattern.test(hash)) throw new Error('阅读笔迹编号无效。');

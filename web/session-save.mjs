@@ -1,12 +1,4 @@
-import { STUDY_KEY, LISTENING_KEY, validateListeningRecords } from './training-core.mjs';
-
-function browserStorage() {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return null;
-  }
-}
+import { STUDY_KEY, LISTENING_KEY, storageDefault, validateListeningRecords } from './training-core.mjs';
 
 function listeningContent(record) {
   const { savedAt, ...content } = record;
@@ -17,7 +9,7 @@ function listeningContent(record) {
 export function createSessionSaver({
   studyStore,
   getListeningSnapshot = () => null,
-  storage = browserStorage(),
+  storage = storageDefault(),
 }) {
   const completedPlans = new WeakSet();
   return {

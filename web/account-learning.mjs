@@ -16,7 +16,7 @@ const identity = {
   paperMarks: (m) => m.key,
   listening: (r) => r.lessonId + ':' + r.savedAt,
 };
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // Send only changes from the acknowledged local snapshot. Deletions carry
 // their previous value so a stale device cannot remove a newer cloud edit.

@@ -12,6 +12,8 @@ import {
   shiftedRange,
   materialExposure,
   selfAssessAnswer,
+  formatTime,
+  sha256Hex,
 } from '../web/core.mjs';
 
 const lesson = {
@@ -268,4 +270,22 @@ test('two-point responses need both groups and unordered reasons cannot earn cre
     q3: 'high school students but not their parents',
   }).attempts[0].results;
   assert.equal(negated.q3.correct, false);
+});
+
+test('formatTime handles negative, non-finite and boundary values and sha256Hex hashes buffers', async () => {
+  assert.equal(formatTime(-5), '0:00');
+  assert.equal(formatTime(Number.NaN), '0:00');
+  assert.equal(formatTime(Number.POSITIVE_INFINITY), '0:00');
+  assert.equal(formatTime(0), '0:00');
+  assert.equal(formatTime(59.99), '0:59');
+  assert.equal(formatTime(60), '1:00');
+  assert.equal(formatTime(125.4), '2:05');
+  assert.equal(
+    await sha256Hex(new Uint8Array(0)),
+    'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+  );
+  assert.equal(
+    await sha256Hex(new TextEncoder().encode('abc')),
+    'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+  );
 });

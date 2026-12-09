@@ -417,11 +417,4 @@ export function mountSiteSettings(dialog, body) {
     applyState(state);
     syncUI();
   };
-
-  if (!dialog.dataset.backdropCloseBound) {
-    dialog.dataset.backdropCloseBound = 'true';
-    dialog.addEventListener('click', (event) => {
-      if (event.target === dialog) dialog.close();
-    });
-  }
 }

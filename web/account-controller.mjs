@@ -7,7 +7,8 @@ import {
   pageHasAccount,
   withIdentityLock,
 } from './account-session.mjs';
-import { emptyBackup, learningDelta, applyLearningDelta } from './account-learning.mjs';
+import { emptyBackup, learningDelta, applyLearningDelta, same } from './account-learning.mjs';
+import { sha256Hex } from './core.mjs';
 import { validateBackup, LISTENING_KEY, STUDY_KEY } from './training-core.mjs';
 import { putJob, putJobs, jobsFor, removeJob } from './account-queue.mjs';
 import {
@@ -22,7 +23,6 @@ const user = activeAccount,
 const UUID = () => crypto.randomUUID();
 const versionPath = (id, v) => '/api/papers/' + id + '/versions/' + v;
 const isReading = (record) => record.module === 'reading' && !!record.details?.readingPaper;
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // Paper rasterization pulls in perfect-freehand and ink tools; load only during cloud upload/import.
 let renderToolsPromise;
 const loadRenderTools = () =>
@@ -133,10 +133,7 @@ export function createAccountController({ studyStore, enterPaper, enterReading, 
     conflict = failed ? { paperId: failed.readingConflict || failed.paper.id } : null;
     changed();
   }
-  const hashBytes = async (bytes) =>
-    [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
+  const hashBytes = sha256Hex;
   async function uploadBlob(blob, route, paper) {
     if (user && !pageHasAccount()) throw Object.assign(Error('本机账号已切换。'), { status: 409 });
     const hash = await hashBytes(await blob.arrayBuffer());

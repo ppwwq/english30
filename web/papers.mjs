@@ -5,10 +5,9 @@ import { PaperPlayer } from './paper-player.mjs';
 import { loadPaperCatalogue } from './paper-catalogue.mjs';
 import { studyStore } from './training-core.mjs';
 import { mountPaperStudy } from './paper-study.mjs';
+import { formatTime as timeText } from './core.mjs';
 import { markSeen, seenMaterials } from './paper-recovery.mjs';
 
-const timeText = (seconds) =>
-  `${Math.floor((seconds || 0) / 60)}:${String(Math.floor((seconds || 0) % 60)).padStart(2, '0')}`;
 const variants = { exam: '正式试卷', sample: 'Sample Paper', practice: 'Practice Paper' };
 const libraryIntro = '查阅题页、Data File 与评分参考，也可开始听力或阅读原卷练习。';
 const roles = {

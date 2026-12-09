@@ -5,13 +5,14 @@ import {
   compareSentence,
   planForDay,
   dateKey,
+  plusDays as dayAfter,
   summariseRecords,
   isTargetedStructureAttempt,
   listeningAttempts,
   listeningQuestionReviews,
   validateStudyState,
 } from './training-core.mjs';
-import { listeningErrorLabels } from './core.mjs';
+import { formatTime, listeningErrorLabels } from './core.mjs';
 import { readingPaperSelection, readingPaperTitle } from './reading-paper-catalogue.mjs';
 import { portableReadingBackup } from './reading-paper-storage.mjs';
 
@@ -35,8 +36,6 @@ const field = (
   return wrap;
 };
 const countWords = (text) => (String(text).match(/[A-Za-z]+(?:['’][A-Za-z]+)?|\d+/g) || []).length;
-const dayAfter = (date, n) =>
-  new Date(Date.parse(date + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
 const moduleLabel = {
   listening: '听力',
   writing: '写句',
@@ -1210,7 +1209,7 @@ export async function mountTraining({ host, bridge }) {
         items.push({
           id: `moment:${r.lessonId}:${Math.round(m.time * 100)}`,
           type: 'listening',
-          title: `${Math.floor(m.time / 60)}:${String(Math.floor(m.time % 60)).padStart(2, '0')} · 没听清`,
+          title: `${formatTime(m.time)} · 没听清`,
           detail: r.lessonTitle || r.lessonId,
           createdAt: r.savedAt,
           play: { lessonId: r.lessonId, start: Math.max(0, m.time - 4), end: m.time + 2 },

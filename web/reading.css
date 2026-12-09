@@ -3,8 +3,6 @@
   --rd-ink: #262622;
   --rd-line: #dedbd2;
   --rd-muted: #66665e;
-  --rd-purple: #c4bbfe;
-  --rd-lime: #d4e73e;
   color: var(--rd-ink);
   max-width: 1440px;
   margin: 0 auto;
@@ -494,17 +492,6 @@
   gap: 12px;
   margin-top: 22px;
 }
-.rd-sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
 @media (max-width: 1000px) {
   .rd-workspace {
     padding: 20px 16px 70px;
@@ -724,28 +711,21 @@ html[data-theme='dark'] .rd-workspace {
   --rd-ink: var(--ink);
   --rd-line: var(--line);
   --rd-muted: var(--ink-soft);
-  --rd-purple: var(--lilac);
-  --rd-lime: var(--lime);
 }
 html[data-theme='dark'] .rd-workspace .rd-primary {
   background: var(--ink);
   border-color: var(--ink);
   color: var(--on-primary);
 }
-html[data-theme='dark'] .rd-workspace .rd-feedback > strong,
-html[data-theme='dark'] .rd-workspace .rd-evidence {
+html[data-theme='dark'] .rd-workspace .rd-feedback > strong {
   background: var(--gold-soft);
   color: var(--ink);
 }
-html[data-theme='dark'] .rd-workspace .rd-bridge,
-html[data-theme='dark'] .rd-workspace .rd-pill,
-html[data-theme='dark'] .rd-workspace .rd-selected {
+html[data-theme='dark'] .rd-workspace .rd-bridge {
   background: var(--pine-light);
   color: var(--ink);
 }
-html[data-theme='dark'] .rd-workspace .rd-sentence:hover,
-html[data-theme='dark'] .rd-workspace .rd-token-hit,
-html[data-theme='dark'] .rd-workspace .rd-active-word {
+html[data-theme='dark'] .rd-workspace .rd-sentence:hover {
   background: rgb(184 175 247 / 24%) !important;
   color: var(--ink) !important;
 }

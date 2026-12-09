@@ -1,5 +1,15 @@
 import { isPaperStroke } from './paper-ink-geometry.mjs';
 
+export function formatTime(seconds) {
+  const safe = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
+  return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
+}
+
+export async function sha256Hex(bytes) {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 export const listeningErrorLabels = new Map([
   ['sound', '认识但听不出'],
   ['meaning', '不懂词义'],

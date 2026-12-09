@@ -1,3 +1,4 @@
+import { formatTime } from './core.mjs';
 import { mountPaperStudy } from './paper-study.mjs';
 import {
   practiceDrillContext,
@@ -42,17 +43,14 @@ export function mountFocusedDrill({ play, cancel, onChange }) {
     host: dialog.querySelector('#focused-drill-host'),
     idPrefix: 'focus-',
     play: (sentence) => play(sentence.start - offset, sentence.end - offset),
-    formatTime: (seconds) => {
-      const relative = Math.max(0, seconds - offset);
-      return `${Math.floor(relative / 60)}:${String(Math.floor(relative % 60)).padStart(2, '0')}（本 Task）`;
-    },
+    formatTime: (seconds) => `${formatTime(seconds - offset)}（本 Task）`,
     cancel,
     isExposed: () => true,
     conceal: concealHints,
     onChange,
     onSentenceChange: (sentence) => {
       dialog.querySelector('#focused-drill-title').textContent = sentence
-        ? `单句听写 · ${Math.floor((sentence.start - offset) / 60)}:${String(Math.floor((sentence.start - offset) % 60)).padStart(2, '0')}`
+        ? `单句听写 · ${formatTime(sentence.start - offset)}`
         : '单句听写';
       const labels = labelsBySentence.get(sentence?.id) || [];
       dialog.querySelector('#focused-drill-question').textContent =

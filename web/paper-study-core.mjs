@@ -1,3 +1,4 @@
+import { formatTime } from './core.mjs';
 import { compareSentence } from './training-core.mjs';
 
 export function paperDrillSentences(session, selection) {
@@ -69,7 +70,7 @@ export function createPaperDrill({
           errorTypes: [],
           source: `${session.year} Paper 3 · Part ${selection.part} · Task ${selection.task}`,
           details: {
-            title: `${session.year} 原卷短句 · Task ${selection.task} · ${Math.floor(sentence.start / 60)}:${String(Math.floor(sentence.start % 60)).padStart(2, '0')}`,
+            title: `${session.year} 原卷短句 · Task ${selection.task} · ${formatTime(sentence.start)}`,
             comparison: 'transcript-word-match',
             plays,
             reference: sentence.text,

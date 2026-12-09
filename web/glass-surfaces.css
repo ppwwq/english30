@@ -25,25 +25,14 @@
   --glass-popover-rim: rgb(255 255 255 / 94%);
   --glass-shadow: var(--shadow-control);
   --glass-bar-shadow: 0 0 0 0 transparent;
-  --glass-button-shadow:
-    0 1px 2px rgb(22 44 68 / 6%),
-    0 6px 18px -8px rgb(22 44 68 / 11%);
-  --glass-button-hover-shadow:
-    0 2px 4px rgb(22 44 68 / 8%),
-    0 10px 22px -10px rgb(22 44 68 / 14%);
-  --glass-primary-shadow:
-    0 1px 2px rgb(22 44 68 / 10%),
-    0 8px 20px -8px rgb(22 44 68 / 16%);
-  --glass-primary-hover-shadow:
-    0 2px 5px rgb(22 44 68 / 12%),
-    0 10px 24px -8px rgb(22 44 68 / 20%);
+  --glass-button-shadow: 0 1px 2px rgb(22 44 68 / 6%), 0 6px 18px -8px rgb(22 44 68 / 11%);
+  --glass-button-hover-shadow: 0 2px 4px rgb(22 44 68 / 8%), 0 10px 22px -10px rgb(22 44 68 / 14%);
+  --glass-primary-shadow: 0 1px 2px rgb(22 44 68 / 10%), 0 8px 20px -8px rgb(22 44 68 / 16%);
+  --glass-primary-hover-shadow: 0 2px 5px rgb(22 44 68 / 12%), 0 10px 24px -8px rgb(22 44 68 / 20%);
   --glass-popover-shadow: var(--shadow-popover);
   --glass-window-shadow: var(--shadow-window);
   --glass-window-active-shadow: var(--shadow-window-active);
-  --glass-dialog-shadow: var(--shadow-modal);
-  --glass-drawer-shadow:
-    -6px 0 18px rgb(22 44 68 / 9%),
-    -20px 0 48px -12px rgb(22 44 68 / 18%);
+  --glass-drawer-shadow: -6px 0 18px rgb(22 44 68 / 9%), -20px 0 48px -12px rgb(22 44 68 / 18%);
   --glass-secondary: color-mix(in srgb, var(--ink) 56%, var(--ink-soft));
   --glass-filter: none;
   --glass-filter-bar: none;
@@ -72,9 +61,7 @@
   --glass-primary-rim: rgb(255 255 255 / 0%);
   --glass-primary-hover-rim: rgb(255 255 255 / 0%);
   --glass-popover-rim: rgb(255 255 255 / 10%);
-  --glass-drawer-shadow:
-    -6px 0 20px rgb(0 0 0 / 28%),
-    -20px 0 48px -12px rgb(0 0 0 / 40%);
+  --glass-drawer-shadow: -6px 0 20px rgb(0 0 0 / 28%), -20px 0 48px -12px rgb(0 0 0 / 40%);
 }
 
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
@@ -303,8 +290,20 @@
   }
 
   body .transcript-panel.is-floating > #transcript {
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
-    mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      #000 10px,
+      #000 calc(100% - 14px),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      #000 10px,
+      #000 calc(100% - 14px),
+      transparent 100%
+    );
   }
 
   body .transcript-panel.is-floating .sentence-meta :is(.sentence-time, .speaker),
@@ -432,20 +431,21 @@
 
   /* Keep the native select and fall back to its system picker when styling is unavailable. */
   :is(
-    #practice-picker,
-    .site-drawer-paper-grid,
-    .practice-document-tools,
-    .paper-filters,
-    .paper-reader-heading,
-    .paper-audio-panel,
-    .reading-paper-controls,
-    .reading-paper-paging,
-    .rd-heading,
-    .rd-audio-tools,
-    .study-writing-tools,
-    .study-review .training-tabs,
-    .player-menu
-  ) select,
+      #practice-picker,
+      .site-drawer-paper-grid,
+      .practice-document-tools,
+      .paper-filters,
+      .paper-reader-heading,
+      .paper-audio-panel,
+      .reading-paper-controls,
+      .reading-paper-paging,
+      .rd-heading,
+      .rd-audio-tools,
+      .study-writing-tools,
+      .study-review .training-tabs,
+      .player-menu
+    )
+    select,
   select.reading-paper-reference-source {
     &:not(:disabled) {
       background-color: var(--glass-button);
@@ -534,7 +534,9 @@
       inset 0 1px 0 var(--glass-primary-hover-rim);
   }
 
-  :is(.button-secondary, .button-text, .home-avatar, .theme-toggle, .site-settings-open):not([aria-pressed='true']),
+  :is(.button-secondary, .button-text, .home-avatar, .theme-toggle, .site-settings-open):not(
+    [aria-pressed='true']
+  ),
   .app-header #session-review:not([aria-pressed='true']),
   .account-host .account-step:not(:hover),
   .study-planner .training-day:not([aria-pressed='true']),
@@ -544,7 +546,10 @@
     > button:not([aria-pressed='true'], [aria-expanded='true']),
   body[data-view='library'] .paper-page-tools button:not([aria-pressed='true']),
   body[data-view='library'] .paper-transport > button:not(.button-primary, [aria-pressed='true']),
-  body[data-view='listening'] .player .player-bottom :is(#paper-float-transcript, .loop-more > summary):not([aria-expanded='true']),
+  body[data-view='listening']
+    .player
+    .player-bottom
+    :is(#paper-float-transcript, .loop-more > summary):not([aria-expanded='true']),
   .player-menu button:not(.button-primary, [aria-pressed='true']),
   .ink-tools
     .ink-popup
@@ -560,11 +565,19 @@
       inset 0 1px 0 var(--glass-btn-rim);
   }
 
-  :is(.button-secondary, .button-text, .home-avatar, .theme-toggle, .site-settings-open):not(:disabled, [aria-pressed='true']):hover,
+  :is(.button-secondary, .button-text, .home-avatar, .theme-toggle, .site-settings-open):not(
+      :disabled,
+      [aria-pressed='true']
+    ):hover,
   .theme-toggle[aria-pressed='true']:not(:disabled):hover,
   .app-header #session-review:not(:disabled, [aria-pressed='true']):hover,
-  body[data-view='library'] .paper-transport > button:not(.button-primary, :disabled, [aria-pressed='true']):hover,
-  body[data-view='listening'] .player .player-bottom :is(#paper-float-transcript, .loop-more > summary):not(:disabled):hover,
+  body[data-view='library']
+    .paper-transport
+    > button:not(.button-primary, :disabled, [aria-pressed='true']):hover,
+  body[data-view='listening']
+    .player
+    .player-bottom
+    :is(#paper-float-transcript, .loop-more > summary):not(:disabled):hover,
   .reading-paper-workspace
     :is(.reading-paper-paging, .reading-paper-modes, .reading-paper-tabs)
     > button:not(:disabled, [aria-pressed='true'], [aria-expanded='true']):hover {
@@ -587,7 +600,12 @@
   .player-menu button:not(.button-primary, :disabled, [aria-pressed='true']):hover,
   .ink-tools
     .ink-popup
-    button.ink-icon-control:not(:disabled, [aria-pressed='true'], [aria-expanded='true'], [data-active='true']):hover {
+    button.ink-icon-control:not(
+      :disabled,
+      [aria-pressed='true'],
+      [aria-expanded='true'],
+      [data-active='true']
+    ):hover {
     background-color: var(--glass-button-hover);
     border-color: var(--glass-button-hover-border);
     box-shadow:
@@ -763,7 +781,10 @@
     background-color: color-mix(in srgb, var(--lilac) 20%, transparent);
   }
 
-  html[data-theme='dark'] .transcript-panel.is-floating #transcript .sentence:is(.is-current, .active, .current) {
+  html[data-theme='dark']
+    .transcript-panel.is-floating
+    #transcript
+    .sentence:is(.is-current, .active, .current) {
     background-color: color-mix(in srgb, var(--lilac) 26%, transparent);
   }
 
