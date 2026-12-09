@@ -184,8 +184,28 @@ try {
       });
       result.library = library;
       result.floatingTranscript = bounds;
-      await context.close();
       assert.ok(bounds.floatBottom <= bounds.playerTop + 1, JSON.stringify(bounds));
+      await page.setViewportSize({ width: 834, height: 1194 });
+      const gripPortrait = await page.locator('.caption-grip').boundingBox();
+      await page.mouse.move(
+        gripPortrait.x + gripPortrait.width / 2,
+        gripPortrait.y + gripPortrait.height / 2,
+      );
+      await page.mouse.down();
+      await page.mouse.move(
+        gripPortrait.x + gripPortrait.width / 2,
+        gripPortrait.y + gripPortrait.height / 2 + 700,
+        { steps: 8 },
+      );
+      await page.mouse.up();
+      const portraitBounds = await page.evaluate(() => {
+        const panel = document.querySelector('.transcript-panel.is-floating').getBoundingClientRect();
+        const player = document.querySelector('.player').getBoundingClientRect();
+        return { floatBottom: panel.bottom, playerTop: player.top };
+      });
+      result.floatingTranscriptPortrait = portraitBounds;
+      await context.close();
+      assert.ok(portraitBounds.floatBottom <= portraitBounds.playerTop + 1, JSON.stringify(portraitBounds));
     },
   );
   assert.deepEqual(report.errors, []);

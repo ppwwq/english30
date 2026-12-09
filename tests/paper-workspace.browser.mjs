@@ -201,6 +201,15 @@ try {
   assert.ok(await focusToggle.evaluate((node) => node === document.activeElement));
   await assertOrdinaryLayout();
   await page.locator('#play-pause').click();
+  await page.setViewportSize({ width: 390, height: 660 });
+  await focusToggle.click();
+  assert.equal(await focusToggle.getAttribute('aria-expanded'), 'true');
+  await focusToggle.click();
+  assert.equal(await focusToggle.getAttribute('aria-expanded'), 'false');
+  const narrowSheet = await sheet.boundingBox();
+  assert.ok(narrowSheet.height > 200, `390x660 ordinary sheet collapsed to ${narrowSheet.height}px`);
+  await page.locator('#submit-answers').scrollIntoViewIfNeeded();
+  assert.equal(await page.locator('#submit-answers').isVisible(), true);
   await page.setViewportSize({ width: 820, height: 1100 });
   await focusToggle.click();
 
