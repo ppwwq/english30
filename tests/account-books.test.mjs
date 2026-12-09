@@ -714,3 +714,190 @@ test('2.8 and 2.9 savePaper rejects fork when base > 0 and retires orphan manife
     'orphan manifest from failed savePaper transaction must be retired and cleaned',
   );
 });
+
+test('2.11, 2.12, 2.14, 2.15, 2.17 auth rate limits, session revocation, 400 validation, freeze & Content-Type', async (t) => {
+  const raw = new DatabaseSync(':memory:');
+  t.after(() => raw.close());
+  const db = database(raw);
+  const files = createPrivateFiles(db);
+  const api = createAccountApi(db, files, async (url) => {
+    if (url === '/papers/answer-books.json') return Response.json({ '2014-exam-B1': books['2014-exam-B1'] });
+    return new Response(null, { status: 404 });
+  });
+  const origin = 'https://english30.test';
+  // 2.17: case/whitespace-insensitive Content-Type accepted
+  const reg = await api.fetch(
+    new Request(origin + '/api/account/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'Application/JSON ; charset=utf-8' },
+      body: JSON.stringify({ name: 'hardened-user', password: 'hardened-password-1' }),
+    }),
+  );
+  assert.equal(reg.status, 200, 'mixed-case Content-Type with space before semicolon should work');
+  const { user } = await reg.json();
+  const oldCookie = reg.headers.get('Set-Cookie').split(';')[0];
+
+  // 2.14: re-login with existing cookie revokes old session token
+  const relogin = await api.fetch(
+    new Request(origin + '/api/account/login', {
+      method: 'POST',
+      headers: { Cookie: oldCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'hardened-user', password: 'hardened-password-1' }),
+    }),
+  );
+  assert.equal(relogin.status, 200);
+  const newCookie = relogin.headers.get('Set-Cookie').split(';')[0];
+  const oldMe = await (
+    await api.fetch(new Request(origin + '/api/account/me', { headers: { Cookie: oldCookie } }))
+  ).json();
+  assert.equal(oldMe.user, null, 'replaced session cookie must be revoked on re-login');
+
+  const authHeaders = {
+    Cookie: newCookie,
+    'X-English30-Owner': user.id,
+    'Content-Type': 'application/json',
+  };
+
+  // 2.17: freeze({ book: 'constructor', hashes: [] }) must reject with 400
+  const protoFreeze = await api.fetch(
+    new Request(origin + '/api/books/freeze', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ book: 'constructor', hashes: [] }),
+    }),
+  );
+  assert.equal(protoFreeze.status, 400);
+
+  // 2.15: validateStudyState errors like '单项文本过长。' must return 400, not 500
+  const tooLongText = await api.fetch(
+    new Request(origin + '/api/learning', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        saveId: crypto.randomUUID(),
+        delta: {
+          sets: {
+            listening: [],
+            records: [
+              {
+                id: crypto.randomUUID(),
+                module: 'writing',
+                taskId: 't1',
+                savedAt: new Date().toISOString(),
+                phase: 'first',
+                assisted: false,
+                answers: { q1: 'x'.repeat(20000) },
+                score: null,
+              },
+            ],
+          },
+          removed: { listening: [], records: [] },
+        },
+      }),
+    }),
+  );
+  assert.equal(tooLongText.status, 400, 'validation error must be 400, not 500');
+
+  // 2.11: POST /api/account/delete must rate-limit repeated wrong passwords with 429
+  let deleteStatus = 403;
+  for (let i = 0; i < 20; i++) {
+    const r = await api.fetch(
+      new Request(origin + '/api/account/delete', {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({ password: 'wrong-password-' + i }),
+      }),
+    );
+    deleteStatus = r.status;
+    if (deleteStatus === 429) break;
+  }
+  assert.equal(deleteStatus, 429, 'account delete password verification must be rate-limited');
+
+  // 2.12: distributed IPs targeting the same username must hit per-username 429 limit
+  let loginStatus = 401;
+  for (let i = 0; i < 40; i++) {
+    const r = await api.fetch(
+      new Request(origin + '/api/account/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': `198.51.100.${i + 1}`,
+        },
+        body: JSON.stringify({ name: 'hardened-user', password: 'wrong-password-123' }),
+      }),
+    );
+    loginStatus = r.status;
+    if (loginStatus === 429) break;
+  }
+  assert.equal(loginStatus, 429, 'per-username login rate limit must trigger across rotating IPs');
+});
+
+test('2.13 and 2.16 local-accounts ignores spoofed CF-Connecting-IP and handles bad Host safely', async (t) => {
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { createLocalAccounts } = await import('../scripts/local-accounts.mjs');
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'e30-local-auth-'));
+  const handler = await createLocalAccounts(path.resolve('web'), dir);
+  t.after(() => {
+    handler.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const { Readable } = await import('node:stream');
+  const callLocal = async (urlPath, headers, bodyObj) => {
+    const buf = bodyObj ? Buffer.from(JSON.stringify(bodyObj)) : Buffer.alloc(0);
+    const req = Readable.from(buf.length ? [buf] : []);
+    req.method = bodyObj ? 'POST' : 'GET';
+    req.url = urlPath;
+    req.headers = headers;
+    req.socket = { remoteAddress: '127.0.0.1' };
+    return new Promise((resolve) => {
+      const res = {
+        statusCode: 0,
+        headers: {},
+        chunks: [],
+        writeHead(status, h) {
+          this.statusCode = status;
+          this.headers = h || {};
+        },
+        end(data) {
+          if (data) this.chunks.push(Buffer.from(data));
+          resolve({ status: this.statusCode, body: Buffer.concat(this.chunks).toString('utf8') });
+        },
+        write(data) {
+          this.chunks.push(Buffer.from(data));
+        },
+        on() {
+          return this;
+        },
+        once() {
+          return this;
+        },
+        emit() {},
+        destroy() {
+          resolve({ status: this.statusCode || 500, body: '' });
+        },
+      };
+      handler(req, res).catch((err) => resolve({ status: -1, error: err }));
+    });
+  };
+  // 2.16: malformed Host must return 400, not throw
+  const badHost = await callLocal('/api/account/me', { host: 'bad host name:abc' });
+  assert.equal(badHost.status, 400);
+  // 2.13: rotating spoofed CF-Connecting-IP must NOT bypass register limit (12/15min)
+  let regStatus = 200;
+  for (let i = 0; i < 15; i++) {
+    const r = await callLocal(
+      '/api/account/register',
+      {
+        host: '127.0.0.1:4173',
+        'content-type': 'application/json',
+        'cf-connecting-ip': `203.0.113.${i + 1}`,
+      },
+      { name: `spoof-u-${i}`, password: 'spoof-test-password' },
+    );
+    regStatus = r.status;
+    if (regStatus === 429) break;
+  }
+  assert.equal(regStatus, 429, 'spoofing CF-Connecting-IP locally must not bypass register rate limit');
+});

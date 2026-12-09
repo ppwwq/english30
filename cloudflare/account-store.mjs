@@ -91,7 +91,11 @@ export function createAccountStore(
 
   async function loadJson(owner, hash) {
     const bytes = await bytesToRead(await bucket.get(privatePath(owner, hash)));
-    return JSON.parse(new TextDecoder().decode(bytes));
+    try {
+      return JSON.parse(new TextDecoder().decode(bytes));
+    } catch {
+      need(false, '保存的数据格式无效。', 400);
+    }
   }
 
   async function serveFile(path, type, missingMessage) {

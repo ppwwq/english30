@@ -100,7 +100,12 @@ export function createAccountController({ studyStore, enterPaper, enterReading, 
     return out;
   }
   async function authenticate(route, data) {
-    if (!expired && !(await canSwitch())) throw Error('已保留当前练习。');
+    const incomingName = String(data?.name || '')
+      .normalize('NFKC')
+      .trim()
+      .toLowerCase();
+    const sameExpiredUser = expired && route === 'login' && user && incomingName === user.name;
+    if (!sameExpiredUser && !(await canSwitch())) throw Error('已保留当前练习。');
     return withIdentityLock(async () => {
       await allowLogin();
       const result = await api('/api/account/' + route, { method: 'POST', data });
@@ -133,17 +138,30 @@ export function createAccountController({ studyStore, enterPaper, enterReading, 
       .map((b) => b.toString(16).padStart(2, '0'))
       .join('');
   async function uploadBlob(blob, route, paper) {
+    if (user && !pageHasAccount()) throw Object.assign(Error('本机账号已切换。'), { status: 409 });
     const hash = await hashBytes(await blob.arrayBuffer());
-    const url = '/api/' + route + '/' + hash,
+    const url = '/api/' + route + '/' + hash;
+    let r;
+    try {
       r = await fetch(url, {
         method: 'HEAD',
         cache: 'no-store',
         headers: { 'X-English30-Owner': user.id, ...(paper ? { 'X-English30-Paper': paper } : {}) },
       });
+    } catch {
+      offline = true;
+      changed();
+      throw Object.assign(Error('暂时无法连接账号服务。'), { offline: true });
+    }
+    if (offline) {
+      offline = false;
+      changed();
+    }
+    if (user && !pageHasAccount()) throw Object.assign(Error('本机账号已切换。'), { status: 409 });
     if (r.status === 404) await api(url, { method: 'PUT', raw: blob, paper });
     else if (!r.ok) {
       if (r.status === 401) markExpired();
-      throw Error('页图状态未能核实，请重新登录后再试。');
+      throw Object.assign(Error('页图状态未能核实，请重新登录后再试。'), { status: r.status });
     }
     return hash;
   }

@@ -23,8 +23,18 @@ export function createAccountApi(db, bucket, assets, options = {}) {
   const store = createAccountStore(db, bucket, assets, options);
   const auth = accountAuth(db);
 
+  const asBadRequest = (fn) => {
+    try {
+      return fn();
+    } catch (error) {
+      if (!error.status) error.status = 400;
+      throw error;
+    }
+  };
+
   async function freeze(input) {
-    const b = (await store.books())[input.book];
+    const allBooks = await store.books();
+    const b = Object.hasOwn(allBooks, input.book) ? allBooks[input.book] : null;
     need(b && Array.isArray(input.hashes) && input.hashes.length <= 8, '题册页表无效。');
     const missing = [];
     for (const hash of new Set(input.hashes)) {
@@ -140,7 +150,9 @@ export function createAccountApi(db, bucket, assets, options = {}) {
     need(input.record && typeof input.record === 'object', '作答材料无效。');
     let record, attempt, inkFiles;
     if (reading) {
-      [record] = validateStudyState({ ...emptyStudyState(), records: [input.record] }).records;
+      [record] = asBadRequest(() =>
+        validateStudyState({ ...emptyStudyState(), records: [input.record] }),
+      ).records;
       need(readingRecord(record) && record.taskId === lessonId, '阅读原卷作答材料不符。');
       const details = record.details.readingPaper;
       need(!details.ink && !details.reviewInk, '请上传独立的阅读笔迹页。');
@@ -158,7 +170,8 @@ export function createAccountApi(db, bucket, assets, options = {}) {
         ...Object.values(a?.inkFiles || {}),
         ...Object.values(a?.reviewInkFiles || {}),
       ]);
-      [record] = validateListeningRecords([await unpackRecord(owner, input.record)]);
+      const unpacked = await unpackRecord(owner, input.record);
+      [record] = asBadRequest(() => validateListeningRecords([unpacked]));
       need(record.lessonId === lessonId, '作答材料不符。');
       attempt = record.attempts.at(-1);
     }
@@ -332,7 +345,9 @@ export function createAccountApi(db, bucket, assets, options = {}) {
     const readHashes = new Map(
       await Promise.all(
         input.delta.sets.records.filter(readingRecord).map(async (record) => {
-          const [r] = validateStudyState({ ...emptyStudyState(), records: [record] }).records;
+          const [r] = asBadRequest(() =>
+            validateStudyState({ ...emptyStudyState(), records: [record] }),
+          ).records;
           const details = r.details.readingPaper;
           for (const field of ['ink', 'reviewInk'])
             for (const key of Object.keys(details[field + 'Files'] || {}))
@@ -400,7 +415,7 @@ export function createAccountApi(db, bucket, assets, options = {}) {
       const unpackBudget = { bytes: 0 };
       for (const group of [delta.sets, delta.removed])
         for (const record of group.listening) await unpackRecord(owner, record, unpackBudget);
-      const next = applyLearningDelta(previous, delta);
+      const next = asBadRequest(() => applyLearningDelta(previous, delta));
       const hash = await store.putJson(owner, next, old);
       const readback = await bytesToRead(await bucket.get(privatePath(owner, hash)));
       need((await sha(readback)) === hash, '云端学习记录回读不一致。', 503);
@@ -539,7 +554,7 @@ export function createAccountApi(db, bucket, assets, options = {}) {
         } catch {
           need(false, '笔迹格式无效。');
         }
-        validatePaperInk(ink);
+        asBadRequest(() => validatePaperInk(ink));
         need(Object.keys(ink).length === 1, '每次上传一页笔迹。');
       }
       need((await sha(bytes)) === id, '页图摘要不符。');
@@ -696,7 +711,7 @@ export function createAccountApi(db, bucket, assets, options = {}) {
       if (response) return response;
     }
     if (parts.length === 2 && route === 'account' && id === 'delete' && method === 'POST') {
-      await auth.verifyPassword(owner, (await body(req, 2048)).password);
+      await auth.verifyPassword(owner, (await body(req, 2048)).password, req);
       await remove(owner, null);
       return json({ ok: true }, 200, { 'Set-Cookie': auth.clearSessionCookie(req) });
     }

@@ -88,14 +88,22 @@ export async function createLocalAccounts(root, directory) {
     3600000,
   );
   cleanup.unref();
-  return async (req, res) => {
-    const init = { method: req.method, headers: req.headers };
+  const handler = async (req, res) => {
+    const headers = { ...req.headers, 'cf-connecting-ip': req.socket?.remoteAddress || 'local' };
+    const host = req.headers.host || '127.0.0.1';
+    let target;
+    try {
+      target = new URL(req.url, 'http://' + host);
+    } catch {
+      res.writeHead(400, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      return res.end(JSON.stringify({ error: '请求地址无效。' }));
+    }
+    const init = { method: req.method, headers };
     if (!['GET', 'HEAD'].includes(req.method)) {
       init.body = Readable.toWeb(req);
       init.duplex = 'half';
     }
-    const host = req.headers.host || '127.0.0.1';
-    const reply = await api.fetch(new Request('http://' + host + req.url, init));
+    const reply = await api.fetch(new Request(target, init));
     const responseHeaders = Object.fromEntries(reply.headers);
     const cookies = reply.headers.getSetCookie?.();
     if (cookies?.length) responseHeaders['set-cookie'] = cookies;
@@ -106,4 +114,9 @@ export async function createLocalAccounts(root, directory) {
         .pipe(res);
     else res.end();
   };
+  handler.close = () => {
+    clearInterval(cleanup);
+    database.close();
+  };
+  return handler;
 }

@@ -28,19 +28,34 @@ const server = http.createServer(async (req, res) => {
   try {
     const route = new URL(req.url, 'http://localhost').pathname;
     if (accountPath.test(route)) {
-      accounts ||= import('./scripts/local-accounts.mjs')
-        .then((m) =>
-          m.createLocalAccounts(
-            root,
-            process.env.ENGLISH30_ACCOUNT_DIR || path.join(root, '..', '.local', 'accounts'),
-          ),
-        )
-        .catch((error) => {
-          accounts = null;
-          throw error;
-        });
-      const handleAccount = await accounts;
-      return await handleAccount(req, res);
+      try {
+        accounts ||= import('./scripts/local-accounts.mjs')
+          .then((m) =>
+            m.createLocalAccounts(
+              root,
+              process.env.ENGLISH30_ACCOUNT_DIR || path.join(root, '..', '.local', 'accounts'),
+            ),
+          )
+          .catch((error) => {
+            accounts = null;
+            throw error;
+          });
+        const handleAccount = await accounts;
+        return await handleAccount(req, res);
+      } catch (error) {
+        console.error('Local account handler failed:', error?.message || error);
+        if (!res.headersSent) {
+          const payload = Buffer.from(JSON.stringify({ error: '账号服务暂时无法完成请求。' }));
+          res.writeHead(500, {
+            'Content-Type': 'application/json',
+            'Content-Length': payload.length,
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
+          });
+          res.end(payload);
+        } else res.destroy();
+        return;
+      }
     }
     if (route === '/api/health' && ['GET', 'HEAD'].includes(req.method)) {
       const payload = Buffer.from(JSON.stringify({ ok: true, release: 'local' }));

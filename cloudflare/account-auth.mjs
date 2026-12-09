@@ -17,7 +17,11 @@ export async function readBytes(request, max) {
   const headerLength = request.headers.get('Content-Length');
   if (headerLength !== null) {
     const parsedLength = Number(headerLength);
-    need(Number.isFinite(parsedLength) && parsedLength >= 0 && parsedLength <= max, '这次保存的数据太大。', 413);
+    need(
+      Number.isFinite(parsedLength) && parsedLength >= 0 && parsedLength <= max,
+      '这次保存的数据太大。',
+      413,
+    );
   }
   const reader = request.body?.getReader();
   const chunks = [];
@@ -42,7 +46,11 @@ export async function readBytes(request, max) {
   return bytes;
 }
 export async function body(request, max = 8 * 1024 * 1024) {
-  need(request.headers.get('Content-Type')?.split(';')[0] === 'application/json', '需要 JSON 请求。', 415);
+  need(
+    request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() === 'application/json',
+    '需要 JSON 请求。',
+    415,
+  );
   const data = await readBytes(request, max);
   let parsed;
   try {
@@ -76,8 +84,20 @@ export function accountAuth(db) {
     age +
     (new URL(req.url).protocol === 'https:' ? '; Secure' : '');
   const clearSessionCookie = (req) => cookie(req, '', 0);
+  const sessionToken = (req) =>
+    req.headers.get('Cookie')?.match(/(?:^|;\s*)english30_session=([a-f0-9]{48})(?:;|$)/)?.[1];
+  async function checkLimit(scope, max, now = Date.now()) {
+    const bucket = Math.floor(now / (15 * 60000));
+    const key = await sha(scope + ':' + bucket);
+    run(
+      'INSERT INTO limits VALUES (?,?,1) ON CONFLICT(id) DO UPDATE SET count=count+1',
+      key,
+      now + 15 * 60000,
+    );
+    need(one('SELECT count FROM limits WHERE id=?', key).count <= max, '尝试次数较多，请稍后再试。', 429);
+  }
   async function identify(req) {
-    const token = req.headers.get('Cookie')?.match(/(?:^|;\s*)english30_session=([a-f0-9]{48})(?:;|$)/)?.[1];
+    const token = sessionToken(req);
     return (
       token &&
       one(
@@ -91,7 +111,7 @@ export function accountAuth(db) {
     if (route === 'me' && req.method === 'GET') return json({ user: user || null });
     if (req.method !== 'POST') return null;
     if (route === 'logout') {
-      const token = req.headers.get('Cookie')?.match(/(?:^|;\s*)english30_session=([a-f0-9]{48})/)?.[1];
+      const token = sessionToken(req);
       if (token) run('DELETE FROM sessions WHERE token=?', await sha(token));
       return json({ ok: true }, 200, { 'Set-Cookie': cookie(req, '', 0) });
     }
@@ -107,19 +127,9 @@ export function accountAuth(db) {
       '密码需要 10–128 个字符。',
     );
     const now = Date.now(),
-      ip = req.headers.get('CF-Connecting-IP') || 'local',
-      bucket = Math.floor(now / (15 * 60000));
-    const key = await sha(route + ':' + ip + ':' + bucket);
-    run(
-      'INSERT INTO limits VALUES (?,?,1) ON CONFLICT(id) DO UPDATE SET count=count+1',
-      key,
-      now + 15 * 60000,
-    );
-    need(
-      one('SELECT count FROM limits WHERE id=?', key).count <= (route === 'register' ? 12 : 60),
-      '尝试次数较多，请稍后再试。',
-      429,
-    );
+      ip = req.headers.get('CF-Connecting-IP') || 'local';
+    await checkLimit(route + ':' + ip, route === 'register' ? 12 : 60, now);
+    if (route === 'login' || route === 'recover') await checkLimit(route + ':user:' + name, 30, now);
     const existing = one('SELECT * FROM users WHERE name=?', name);
     let id = existing?.id,
       recoveryCode;
@@ -159,11 +169,16 @@ export function accountAuth(db) {
         401,
       );
     }
+    const priorToken = sessionToken(req);
+    if (priorToken) run('DELETE FROM sessions WHERE token=?', await sha(priorToken));
     const token = secret();
     run('INSERT INTO sessions VALUES (?,?,?)', await sha(token), id, now + 30 * day);
     return json({ user: { id, name }, recoveryCode }, 200, { 'Set-Cookie': cookie(req, token, 30 * 86400) });
   }
-  async function verifyPassword(owner, password) {
+  async function verifyPassword(owner, password, req) {
+    const now = Date.now();
+    await checkLimit('delete:' + owner, 15, now);
+    if (req) await checkLimit('delete:ip:' + (req.headers.get('CF-Connecting-IP') || 'local'), 30, now);
     const row = one('SELECT * FROM users WHERE id=?', owner);
     need(
       row &&
