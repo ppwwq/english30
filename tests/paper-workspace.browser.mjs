@@ -364,7 +364,7 @@ try {
   console.log('PASS handwriting frame upper and lower edges resize in both directions');
   await page.locator('#loop-more > summary').click();
   await page.locator('#open-review-marks').click();
-  await page.getByRole('button', { name: '恢复这份纪录，继续复盘' }).click();
+  await page.getByRole('button', { name: '恢复这份记录，继续复盘' }).click();
   assert.equal(await ink.locator('.ink-stroke').count(), 2);
   assert.equal(await ink.locator('.submitted-ink .ink-stroke').count(), 1);
   console.log('PASS explicit save, concealed retest and original stroke restoration');

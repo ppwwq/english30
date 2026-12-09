@@ -1,5 +1,8 @@
 const encoder = new TextEncoder();
 
+const pdfText = (value) => String(value).replace(/[\\()]/g, '\\$&');
+const byteLength = (text) => encoder.encode(text).length;
+
 // All page images are full-size RGB JPEGs. Embed their original bytes in the PDF.
 export async function paperPdf(pages, readImage) {
   const chunks = [],
@@ -30,7 +33,7 @@ export async function paperPdf(pages, readImage) {
       w = p.width >= p.height ? 842 : 595;
     const h = Number(((w * p.height) / p.width).toFixed(3));
     if (p.missing) {
-      const message = 'Original page unavailable - ' + p.part + ' / ' + p.number;
+      const message = pdfText('Original page unavailable - ' + p.part + ' / ' + p.number);
       start(id);
       append(
         `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /Font << /F ${id + 1} 0 R >> >> /Contents ${id + 2} 0 R >>\nendobj\n`,
@@ -39,7 +42,7 @@ export async function paperPdf(pages, readImage) {
       append('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n');
       const paint = `BT /F 18 Tf 48 ${h - 80} Td (${message}) Tj ET\n`;
       start(id + 2);
-      append(`<< /Length ${paint.length} >>\nstream\n${paint}endstream\nendobj\n`);
+      append(`<< /Length ${byteLength(paint)} >>\nstream\n${paint}endstream\nendobj\n`);
       continue;
     }
     start(id);
@@ -55,7 +58,7 @@ export async function paperPdf(pages, readImage) {
     append('\nendstream\nendobj\n');
     const paint = `q ${w} 0 0 ${h} 0 0 cm /PageImage Do Q\n`;
     start(id + 2);
-    append(`<< /Length ${paint.length} >>\nstream\n${paint}endstream\nendobj\n`);
+    append(`<< /Length ${byteLength(paint)} >>\nstream\n${paint}endstream\nendobj\n`);
   }
   const xref = length;
   append('xref\n0 ' + offsets.length + '\n0000000000 65535 f \n');
@@ -65,17 +68,25 @@ export async function paperPdf(pages, readImage) {
 }
 
 export function jpegSize(bytes) {
-  if (bytes[0] !== 255 || bytes[1] !== 216) return null;
+  if (!bytes || bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
   let i = 2;
-  while (i + 8 < bytes.length && bytes[i] === 255) {
-    const type = bytes[i + 1],
-      length = bytes[i + 2] * 256 + bytes[i + 3];
-    if (type === 192 || type === 194)
-      return bytes[i + 9] === 3
-        ? { width: bytes[i + 7] * 256 + bytes[i + 8], height: bytes[i + 5] * 256 + bytes[i + 6] }
+  while (i < bytes.length) {
+    if (bytes[i] !== 0xff) return null;
+    while (i < bytes.length && bytes[i] === 0xff) i++;
+    if (i >= bytes.length) return null;
+    const type = bytes[i++];
+    if (type === 0xd9 || type === 0xda) return null;
+    if (type === 0x01 || (type >= 0xd0 && type <= 0xd8)) continue;
+    if (i + 1 >= bytes.length) return null;
+    const length = bytes[i] * 256 + bytes[i + 1];
+    if (length < 2 || i + length > bytes.length) return null;
+    if (type === 0xc0 || type === 0xc2) {
+      if (length < 8 || i + 7 >= bytes.length) return null;
+      return bytes[i + 7] === 3
+        ? { width: bytes[i + 5] * 256 + bytes[i + 6], height: bytes[i + 3] * 256 + bytes[i + 4] }
         : null;
-    if (length < 2) return null;
-    i += 2 + length;
+    }
+    i += length;
   }
   return null;
 }

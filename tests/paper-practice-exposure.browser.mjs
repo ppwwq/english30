@@ -86,6 +86,7 @@ try {
   await scenario(
     'original-library marking references expose the whole matching paper',
     async (page) => {
+      await page.locator('#library-open-references').click();
       await page
         .locator('#paper-references [data-source-ref]')
         .filter({ hasText: '评分参考' })

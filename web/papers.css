@@ -218,7 +218,7 @@ body[data-view='library'] .app-shell {
 .paper-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
+  gap: 10px;
   align-items: start;
 }
 .paper-with-transcript .paper-workspace {
@@ -486,7 +486,7 @@ body[data-view='library'] .app-shell {
 @media (max-width: 1000px) {
   .paper-with-transcript .paper-workspace {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-    gap: 14px;
+    gap: 7px;
   }
   .paper-reader-heading {
     flex-direction: column;
@@ -547,4 +547,37 @@ body[data-view='library'] .app-shell {
   .paper-count {
     font-size: 12px;
   }
+}
+
+html[data-theme='dark'] .paper-pill,
+html[data-theme='dark'] .paper-word-detail,
+html[data-theme='dark'] .paper-sentence.is-current,
+html[data-theme='dark'] .paper-transport button[aria-pressed='true'] {
+  background: var(--pine-light);
+  color: var(--ink);
+}
+html[data-theme='dark'] .paper-transport > button:hover,
+html[data-theme='dark'] .paper-mark-btn[aria-pressed='true'] {
+  background: var(--surface-elevated);
+  color: var(--ink);
+}
+html[data-theme='dark'] .paper-audio-status {
+  accent-color: var(--lilac);
+}
+html[data-theme='dark'] .paper-word.is-playing {
+  background: rgb(184 175 247 / 36%);
+  box-shadow: 0 0 0 3px rgb(184 175 247 / 24%);
+  color: #f6f7fa;
+}
+html[data-theme='dark'] .paper-word.is-selected {
+  outline-color: var(--lilac);
+}
+html[data-theme='dark'] .paper-word.is-evidence {
+  text-decoration-color: var(--lime);
+}
+html[data-theme='dark'] .paper-word.is-marked {
+  border-bottom-color: var(--heard);
+}
+html[data-theme='dark'] .paper-evidence-row.is-current {
+  background: var(--gold-soft);
 }

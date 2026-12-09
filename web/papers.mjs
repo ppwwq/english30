@@ -1,4 +1,5 @@
 import { confirmAction } from './confirmation.mjs';
+import { escapeHtml as escape } from './dom.mjs';
 import { selectPapers, taskOptions, chooseTask } from './paper-core.mjs';
 import { PaperPlayer } from './paper-player.mjs';
 import { loadPaperCatalogue } from './paper-catalogue.mjs';
@@ -19,11 +20,6 @@ const roles = {
   commentary: '考生表现',
   supplement: '附加资料',
 };
-const escape = (value) =>
-  String(value ?? '').replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-  );
 
 export async function mountPapers({ host, bridge, catalogue }) {
   catalogue ||= await loadPaperCatalogue();
@@ -51,13 +47,14 @@ export async function mountPapers({ host, bridge, catalogue }) {
   host.innerHTML = `
     <section class="paper-heading"><div><h1>原卷资料库</h1><p>${libraryIntro}</p></div><span class="paper-count">2012—2025 · Sample / Practice</span></section>
     <div class="library-desk"><section class="library-selection" aria-label="选择试卷与资料">
+    <label class="library-search">搜索资料<input id="library-search" type="search" placeholder="文件名或资料类别" aria-controls="paper-references"></label>
     <form class="paper-filters" aria-label="选择原卷">
       <label>年份<select id="paper-year"></select></label><label>版本<select id="paper-variant"></select></label>
       <label>卷别<select id="paper-paper"><option value="3">Paper 3 · 听力</option><option value="1">Paper 1 · 阅读</option><option value="2">Paper 2 · 写作</option><option value="4">Paper 4 · 说话</option></select></label>
       <label>Part<select id="paper-part"></select></label><label>Task<select id="paper-task"></select></label>
     </form>
     <div id="paper-notice" class="paper-notice" role="status"></div>
-    <div class="library-destinations"><button id="paper-practise-task" type="button" class="button-primary">用此 Task 开始练习</button><button id="paper-practise-reading" type="button" class="button-primary" hidden>练习此阅读卷</button><button id="library-open-references" type="button" class="button-secondary">同年资料</button></div>
+    <div class="library-destinations"><button id="paper-practise-task" type="button" class="button-primary">用此 Task 开始练习</button><button id="paper-practise-reading" type="button" class="button-primary" hidden>练习此阅读卷</button></div>
     </section><div class="library-documents">
     <section id="paper-audio-panel" class="paper-audio-panel" aria-label="原卷录音">
       <div class="paper-transport"><button id="paper-play" type="button" class="button-primary">播放</button><button id="paper-back" type="button" aria-label="后退十秒">−10 秒</button><button id="paper-forward" type="button" aria-label="前进十秒">＋10 秒</button>
@@ -69,7 +66,7 @@ export async function mountPapers({ host, bridge, catalogue }) {
       <audio id="paper-audio" preload="none" playsinline></audio>
     </section>
     <section id="paper-study-host" aria-label="原卷短句训练"></section>
-    <div class="paper-workspace">
+    <div id="library-preview" class="paper-workspace">
       <section id="paper-transcript-panel" class="paper-transcript-panel panel" hidden>
         <div class="panel-header"><h2>听力字幕</h2><button id="paper-follow" type="button" aria-pressed="true">跟随播放</button></div>
         <p id="paper-timing-note" class="paper-fine"></p><div id="paper-transcript" class="paper-transcript" tabindex="0" aria-label="逐词字幕"></div>
@@ -78,19 +75,32 @@ export async function mountPapers({ host, bridge, catalogue }) {
         <details class="paper-marks"><summary>本次复习标记 <span id="paper-mark-count">0</span></summary><div id="paper-marks-list"></div><button id="paper-save-marks" class="button-secondary" type="button">导出本次复习标记</button></details>
       </section>
       <section class="paper-reader panel" aria-label="原卷阅读器">
-        <div class="paper-reader-heading"><div><h2 id="paper-source-title">原卷</h2><p id="paper-source-path"></p></div><label>题卷版本<select id="paper-source"></select></label></div>
+        <div class="paper-reader-heading"><div><h2 id="paper-source-title" tabindex="-1">原卷</h2><p id="paper-source-path"></p></div><label>题卷版本<select id="paper-source"></select></label></div>
         <div class="paper-page-tools"><button id="paper-prev" type="button" aria-label="上一页">← 上一页</button><label>第 <input id="paper-page" type="number" min="1" value="1" aria-label="原卷页码"/> / <span id="paper-pages">1</span> 页</label><button id="paper-next" type="button" aria-label="下一页">下一页 →</button><button id="paper-zoom" type="button" aria-pressed="false">放大原卷</button><button id="paper-rotate" type="button">旋转 90°</button></div>
         <div id="paper-image-wrap" class="paper-image-wrap"><div id="paper-image-stage"><img id="paper-image" alt="" decoding="async" fetchpriority="high" hidden/></div><p id="paper-image-error" hidden>此页未能载入。<button id="paper-image-retry" type="button">重新载入</button></p></div>
       </section>
     </div>
-    <section class="paper-references"><h2 id="paper-references-title" tabindex="-1">同年资料</h2><p>Data File、原稿、评分参考与合订本保留原文件名称。参考内容由你主动打开。</p><div id="paper-references"></div></section>
-    <div class="paper-study-savebar"><p id="paper-study-status" role="status"></p><button id="paper-study-save" type="button" class="button-secondary">保存本次学习纪录</button><button id="paper-study-review" type="button">复习与备份</button></div>
+    <section id="library-cards" class="paper-references" aria-labelledby="paper-references-title" hidden>
+      <h2 id="paper-references-title">同年资料</h2><p id="library-result-count" role="status"></p><div id="paper-references"></div>
+    </section>
+    <div class="paper-study-savebar"><p id="paper-study-status" role="status"></p><button id="paper-study-save" type="button" class="button-secondary">保存本次学习记录</button><button id="paper-study-review" type="button">复习与备份</button></div>
     <p id="paper-source-summary" class="paper-fine"></p></div></div>`;
   const $ = (id) => host.querySelector(`#${id}`);
   host.querySelector('form').onsubmit = (event) => event.preventDefault();
-  $('library-open-references').onclick = () => {
-    $('paper-references-title').focus({ preventScroll: true });
-    $('paper-references-title').scrollIntoView({ block: 'start' });
+  const previewTab = document.getElementById('library-open-preview');
+  const referencesTab = document.getElementById('library-open-references');
+  const search = $('library-search');
+  function showLibraryPanel(browse) {
+    previewTab.setAttribute('aria-pressed', String(!browse));
+    referencesTab.setAttribute('aria-pressed', String(browse));
+    $('library-preview').hidden = browse;
+    $('library-cards').hidden = !browse;
+  }
+  previewTab.onclick = () => showLibraryPanel(false);
+  referencesTab.onclick = () => showLibraryPanel(true);
+  search.oninput = () => {
+    showLibraryPanel(true);
+    renderReferences();
   };
   const player = new PaperPlayer($('paper-audio'), updatePlayer);
   paperStudy = mountPaperStudy({
@@ -132,7 +142,7 @@ export async function mountPapers({ host, bridge, catalogue }) {
     $('paper-study-status').textContent = studyStore.loadError
       ? `已有记录未能载入：${studyStore.loadError}`
       : studyStore.hasUnsaved()
-        ? '本次修改尚未保存。点「保存本次学习纪录」核对并确认。'
+        ? '本次修改尚未保存。点「保存本次学习记录」核对并确认。'
         : '已保存的原卷标记会在这里恢复；完整备份可带到其他设备。';
   }
   studyStore.subscribe(() => {
@@ -152,7 +162,7 @@ export async function mountPapers({ host, bridge, catalogue }) {
       const snapshot = studyStore.prepareSave();
       const summary =
         '包含原卷标记、已提交的短句练习和其他模块的未保存记录。只写入当前浏览器，保存后会回读验证。未提交的输入不包含。';
-      if (!(await confirmAction('保存本次学习纪录', summary, '确认保存'))) return;
+      if (!(await confirmAction('保存本次学习记录', summary, '确认保存'))) return;
       studyStore.save(snapshot);
       $('paper-study-status').textContent = '已保存到当前浏览器，并完成回读验证。';
     } catch (error) {
@@ -529,15 +539,24 @@ export async function mountPapers({ host, bridge, catalogue }) {
     $(id).replaceChildren(...entries.map(([key, label]) => new Option(label, String(key))));
     $(id).value = String(value);
   }
-  function renderReferences(sources) {
-    $('library-open-references').textContent = `同年资料（${sources.length}）`;
-    $('paper-references').innerHTML =
-      sources
-        .map(
-          (s) =>
-            `<button type="button" data-source-ref="${s.id}" class="paper-reference"><span>${roles[s.role]}</span><strong>${escape(s.name)}</strong><small>${s.pageCount} 页 ↗</small></button>`,
-        )
-        .join('') || '<p class="paper-fine">这个年份尚无单独参考文件，可查阅其他 Part 或合订本。</p>';
+  function renderReferences({ questions, references } = selectPapers(catalogue.sources, selection)) {
+    const terms = search.value.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const matches = [...questions, ...references].filter((item) => {
+      const title = `${item.name} ${roles[item.role]} ${item.role} ${item.year} Paper ${item.paper ?? ''} ${item.parts.join(' ')}`;
+      const searchable = title.normalize('NFKC').toLowerCase();
+      return terms.every((term) => searchable.includes(term));
+    });
+    $('library-result-count').textContent = matches.length
+      ? `${matches.length} 份资料`
+      : terms.length
+        ? '当前筛选下没有匹配的资料。'
+        : '当前筛选下没有可查阅的资料。';
+    $('paper-references').innerHTML = matches
+      .map(
+        (item) =>
+          `<button type="button" data-source-ref="${item.id}" class="paper-reference"><span>${roles[item.role]}</span><strong>${escape(item.name)}</strong><small>${item.pageCount} 页 ↗</small></button>`,
+      )
+      .join('');
   }
   function updatePracticeTask(target) {
     $('paper-practise-task').hidden = selection.paper !== 3 || selection.part === 'B2' || !target;
@@ -615,6 +634,7 @@ export async function mountPapers({ host, bridge, catalogue }) {
     );
     $('paper-task').disabled = !tasks.length;
     const selected = selectPapers(catalogue.sources, selection);
+    renderReferences(selected);
     options(
       'paper-source',
       selected.questions.map((s) => [s.id, s.name]),
@@ -624,7 +644,6 @@ export async function mountPapers({ host, bridge, catalogue }) {
     const questionSource = catalogue.sources.find((s) => s.id === target?.sourceId) || selected.questions[0];
     await showSource(questionSource, target?.page || questionSource?.partPages?.[selection.part] || 1);
     if (request !== loadingGeneration) return;
-    renderReferences(selected.references);
     $('paper-notice').textContent =
       selection.part === 'B2'
         ? 'B2 原件已归档。当前学习范围仍以 A＋B1 为主。'
@@ -736,7 +755,10 @@ export async function mountPapers({ host, bridge, catalogue }) {
   async function showSelectedSource(next, allowReference = false) {
     const request = ++sourceRequest;
     const generation = loadingGeneration;
-    let page = chooseTask([next].filter(Boolean), selection, selection.task)?.page || 1;
+    let page =
+      chooseTask([next].filter(Boolean), selection, selection.task)?.page ||
+      next?.partPages?.[selection.part] ||
+      1;
     if (next && selection.paper === 3 && ['marking', 'full', 'script'].includes(next.role)) {
       const key = `${selection.year}-${selection.variant}`;
       try {
@@ -760,8 +782,10 @@ export async function mountPapers({ host, bridge, catalogue }) {
         return;
       }
     }
-    if ((await showSource(next, page, allowReference)) === false) return;
+    if ((await showSource(next, page, allowReference)) === false) return false;
+    showLibraryPanel(false);
     host.querySelector('.paper-reader-heading')?.scrollIntoView({ block: 'nearest' });
+    return true;
   }
   $('paper-source').onchange = () =>
     showSelectedSource(catalogue.sources.find((s) => s.id === $('paper-source').value));
@@ -779,9 +803,9 @@ export async function mountPapers({ host, bridge, catalogue }) {
     const image = $('paper-image'),
       stage = $('paper-image-stage'),
       p = source?.pages[pageNumber - 1];
-    if (!p) return;
-    const width = stage.clientWidth,
-      ratio = p.height / p.width,
+    const width = stage.clientWidth;
+    if (!p || !width) return;
+    const ratio = p.height / p.width,
       sideways = rotation % 180 !== 0;
     const imageWidth = sideways ? width / ratio : width,
       imageHeight = imageWidth * ratio;
@@ -801,7 +825,9 @@ export async function mountPapers({ host, bridge, catalogue }) {
     rotation = (rotation + 90) % 360;
     sizeImage();
   };
-  new ResizeObserver(sizeImage).observe($('paper-image-stage'));
+  // Resizing the preview can change the observed stage height. Apply that write
+  // in the next frame so opening the preview cannot re-enter the observer.
+  new ResizeObserver(() => requestAnimationFrame(sizeImage)).observe($('paper-image-stage'));
   // Native focus/scrollIntoView must reserve the actual sticky transport height,
   // which wraps differently on iPad, phone and larger text settings.
   new ResizeObserver(() => {
@@ -820,13 +846,15 @@ export async function mountPapers({ host, bridge, catalogue }) {
       (s) => s.id === event.target.closest('[data-source-ref]')?.dataset.sourceRef,
     );
     if (!next) return;
-    if (['marking', 'script', 'full', 'commentary'].includes(next.role)) {
+    const needsConfirmation = ['marking', 'script', 'full', 'commentary'].includes(next.role);
+    if (needsConfirmation) {
       const generation = loadingGeneration;
       const request = ++sourceRequest;
       const accepted = await confirmAction('打开参考资料？', '这份参考资料可能显示答案或原稿。', '打开资料');
       if (!accepted || generation !== loadingGeneration || request !== sourceRequest) return;
     }
-    showSelectedSource(next, true);
+    if (await showSelectedSource(next, needsConfirmation))
+      $('paper-source-title').focus({ preventScroll: true });
   };
   $('paper-source-summary').textContent =
     `已整理 ${catalogue.sources.length} 份原件。页面沿用原 PDF 页码，重复版本按原文件名称区分。`;
@@ -844,6 +872,7 @@ export async function mountPapers({ host, bridge, catalogue }) {
       }
       const listening = view === 'listening';
       host.classList.toggle('paper-listening', listening);
+      search.closest('label').hidden = listening;
       host.querySelector('.paper-heading h1').textContent = listening ? 'Past Paper 听力' : '原卷资料库';
       host.querySelector('.paper-heading p').textContent = listening
         ? '选择原卷的年份、Part 和 Task，题页、原音与字幕一起练。'
@@ -851,6 +880,7 @@ export async function mountPapers({ host, bridge, catalogue }) {
       $('paper-paper').closest('label').hidden = listening;
       $('paper-paper').disabled = listening;
       if (options.paper) {
+        showLibraryPanel(false);
         selections[activeView] = { ...selection };
         activeView = view;
         const p = options.paper;

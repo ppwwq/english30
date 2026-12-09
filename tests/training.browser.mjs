@@ -171,7 +171,7 @@ try {
     },
   );
   await check('backup export uses the real saved record store', async () => {
-    await page.getByRole('button', { name: '待复习与备份', exact: true }).click();
+    await page.locator('#session-review').click();
     await page.locator('#session-save').click();
     await answerConfirmation(page, '确认保存');
     const downloadEvent = page.waitForEvent('download');
@@ -203,7 +203,7 @@ try {
       await page.locator('#lesson-select').selectOption('2024-task2-intro');
       await page.waitForFunction(() => !document.getElementById('play-pause').disabled);
       await nav('writing');
-      await page.getByRole('button', { name: '待复习与备份', exact: true }).click();
+      await page.locator('#session-review').click();
       await page.getByLabel('复习类型', { exact: true }).selectOption('dictation');
       await page
         .locator('.training-review-row')

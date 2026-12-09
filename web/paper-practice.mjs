@@ -53,8 +53,12 @@ function mountWorkspaceResize() {
   let lift = 0;
   function apply() {
     let remaining = grip.hidden ? 0 : lift;
-    for (const region of regions) {
-      const size = height(region);
+    if (!remaining && regions.every((r) => !r.hasAttribute('data-compressed') && !r.inert && !r.style.blockSize))
+      return;
+    // Measure every region before writing sizes so the loop forces one layout, not one per region.
+    const sizes = regions.map(height);
+    regions.forEach((region, index) => {
+      const size = sizes[index];
       const shrink = Math.min(size, remaining);
       region.style.blockSize = shrink ? `${size - shrink}px` : '';
       region.toggleAttribute('data-compressed', shrink > 0);
@@ -64,7 +68,7 @@ function mountWorkspaceResize() {
         control.inert = control.getBoundingClientRect().bottom > clippedAt + 0.5;
       }
       remaining -= shrink;
-    }
+    });
   }
   const update = bindResizeGrip(grip, {
     value: () => Math.min(lift, maximum()),
@@ -208,25 +212,20 @@ export function mountPaperPractice({ entries, sources, onSelect, onLibrary, onIn
   function renderSources(lesson, phase, writing) {
     const target = document.getElementById('practice-sources');
     const modeSlot = document.getElementById('paper-mode-slot');
-    target.hidden = !lesson?.paper;
-    if (!lesson?.paper) {
+    const paper = lesson?.paper;
+    target.hidden = !paper;
+    const key = paper ? `${lesson.id}:${phase}:${writing?.mode || ''}` : '';
+    if (
+      paper &&
+      key === sourceKey &&
+      displayedInk === writing?.ink &&
+      displayedSubmission === writing?.submittedInk
+    )
+      return;
+    if (!paper) {
       showWorkspaceResize(false, true);
       delete document.body.dataset.paperFocus;
-      previewObserver?.disconnect();
-      mountedInk?.destroy();
-      mountedInk = null;
-      delete target.dataset.previewResized;
-      modeSlot.replaceChildren();
-      openMarking.hidden = true;
-      openMarking.onclick = null;
-      openQuestionPage = null;
-      target.replaceChildren();
-      sourceKey = '';
-      return;
     }
-    const key = `${lesson.id}:${phase}:${writing?.mode || ''}`;
-    if (key === sourceKey && displayedInk === writing?.ink && displayedSubmission === writing?.submittedInk)
-      return;
     previewObserver?.disconnect();
     mountedInk?.destroy();
     mountedInk = null;
@@ -237,9 +236,12 @@ export function mountPaperPractice({ entries, sources, onSelect, onLibrary, onIn
     openQuestionPage = null;
     const sameWorkspace = sourceKey === key;
     sourceKey = key;
+    if (!paper) {
+      target.replaceChildren();
+      return;
+    }
     displayedInk = writing?.ink;
     displayedSubmission = writing?.submittedInk;
-    const paper = lesson.paper;
     const related = sources.filter(
       (s) => s.year === paper.year && s.variant === paper.variant && (s.paper === 3 || s.paper === null),
     );
@@ -367,6 +369,7 @@ export function mountPaperPractice({ entries, sources, onSelect, onLibrary, onIn
       const image = document.createElement('img');
       image.id = 'practice-image';
       image.decoding = 'async';
+      image.fetchPriority = 'high';
       const error = document.createElement('p');
       error.hidden = true;
       error.textContent = '题页未能载入，请换页重试。';

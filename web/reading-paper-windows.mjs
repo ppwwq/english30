@@ -1,6 +1,6 @@
 import { bindWindowGrip } from './window-grip.mjs';
 
-const gap = 8;
+const gap = 4;
 const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 
 function control(className, text, label = text) {
@@ -60,9 +60,12 @@ export function mountReadingPaperWindows({ desktop, toolbar, views }) {
 
     function bringToFront() {
       if (topWindow === pane) return;
+      if (topWindow) delete topWindow.dataset.active;
       topWindow = pane;
+      pane.dataset.active = 'true';
       pane.style.zIndex = String(++layer);
     }
+    entry.bringToFront = bringToFront;
     pane.addEventListener('pointerdown', bringToFront);
     pane.addEventListener('focusin', bringToFront);
     function updateSwitch(isClosed) {
@@ -78,6 +81,14 @@ export function mountReadingPaperWindows({ desktop, toolbar, views }) {
       updateSwitch(true);
       restore.focus({ preventScroll: true });
       pane.hidden = true;
+      if (topWindow === pane) {
+        delete pane.dataset.active;
+        topWindow = null;
+        const nextTop = entries
+          .filter((item) => !item.pane.hidden && item.pane.isConnected)
+          .sort((a, b) => Number(b.pane.style.zIndex || 0) - Number(a.pane.style.zIndex || 0))[0];
+        nextTop?.bringToFront();
+      }
     }
     close.onclick = closeWindow;
     let closeTap;
@@ -106,6 +117,7 @@ export function mountReadingPaperWindows({ desktop, toolbar, views }) {
       const wasClosed = pane.hidden;
       pane.hidden = false;
       if (wasClosed && entry.scroll) page.scrollTo(...entry.scroll);
+      bringToFront();
       move.focus({ preventScroll: true });
       updateSwitch(false);
     };
@@ -168,6 +180,7 @@ export function mountReadingPaperWindows({ desktop, toolbar, views }) {
   const observer = new ResizeObserver(() => layout());
   observer.observe(desktop);
   layout();
+  entries.at(-1)?.bringToFront();
   return {
     reset() {
       layout(true);

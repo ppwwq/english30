@@ -44,13 +44,15 @@ function inspect(value, depth = 0) {
       inspect(child, depth + 1);
     }
 }
+// Intl formatters are costly to build; dateKey runs for every stored day on load.
+const hongKongDay = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Hong_Kong',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
 export function dateKey(date = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Hong_Kong',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(date);
+  const parts = hongKongDay.formatToParts(date);
   const part = (name) => parts.find((p) => p.type === name).value;
   return `${part('year')}-${part('month')}-${part('day')}`;
 }

@@ -1,7 +1,15 @@
 /* Hallmark · English30 study screens · paper workspaces, manuscript type, and an agenda set in minutes. */
+body:is([data-view='reading'], [data-view='integrated'], [data-view='today'], [data-view='writing'], [data-view='review']) {
+  --study-gutter: clamp(14px, 3.4vw, 52px);
+  --page-gutter: var(--study-gutter);
+  --page-inner-max: calc(88rem - 2 * var(--study-gutter));
+}
+body:is([data-view='today'], [data-view='writing'], [data-view='review']) {
+  --page-inner-max: calc(80rem - 2 * var(--study-gutter));
+}
 .rd-workspace,
 .training-host {
-  --study-gutter: clamp(16px, 3.4vw, 52px);
+  --ink-soft: var(--glass-secondary, #4b4942);
   --study-pad: clamp(18px, 2.2vw, 32px);
   --study-gap: clamp(14px, 1.8vw, 24px);
   width: min(100%, 88rem);
@@ -59,7 +67,7 @@
 }
 .rd-workspace .rd-reading-grid,
 .rd-workspace .rd-integrated-grid {
-  gap: var(--study-gap);
+  gap: calc(var(--study-gap) / 2);
 }
 .rd-workspace button:not(.rd-sentence) {
   border-radius: 999px;
@@ -175,7 +183,7 @@
 .study-review-workspace {
   display: grid;
   align-items: start;
-  gap: var(--study-gap);
+  gap: calc(var(--study-gap) / 2);
 }
 .study-writing-layout {
   grid-template-columns: minmax(12.5rem, 1fr) minmax(0, 3.6fr);
@@ -195,7 +203,7 @@
 }
 .study-writing-tools .training-tabs {
   display: grid;
-  gap: 0;
+  gap: 4px;
   padding: 0;
   margin: 0;
 }
@@ -473,17 +481,13 @@
   }
   .rd-workspace .rd-passage {
     position: static;
-    max-height: 67vh;
+    max-height: 67dvh;
   }
   .study-planner .training-day-grid {
     grid-template-columns: repeat(auto-fit, minmax(55px, 1fr));
   }
 }
 @media (max-width: 600px) {
-  .rd-workspace,
-  .training-host {
-    padding-inline: 14px;
-  }
   .rd-workspace .rd-toolbar {
     gap: 5px 9px;
   }

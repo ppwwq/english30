@@ -23,6 +23,7 @@ try {
   });
   await page.locator('#paper-task option[value="2"]').waitFor({ state: 'attached' });
   await page.locator('#paper-task').selectOption('2');
+  await page.locator('#library-open-references').click();
   await page.locator('[data-source-ref="p-9f8236cfe333"]').click();
   await answerConfirmation(page, '打开资料');
   await page.waitForFunction(() => document.querySelector('#paper-source-title').textContent.includes('MS'));

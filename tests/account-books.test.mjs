@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { createAccountApi } from '../cloudflare/account-api.mjs';
 import { createPrivateFiles } from '../cloudflare/private-files.mjs';
+import { jpegSize, paperPdf } from '../cloudflare/paper-pdf.mjs';
 import { buildReadingPaperCatalogue } from '../web/reading-paper-catalogue.mjs';
 import { emptyBackup, learningDelta } from '../web/account-learning.mjs';
 
@@ -269,4 +270,73 @@ test('a confirmed save survives a verified missing original, preserves ordered D
   assert.deepEqual(Object.keys(db.one('SELECT * FROM deleted_members')), ['owner', 'lesson', 'stamp']);
   assert.equal(db.one('SELECT count(*) AS n FROM versions').n, 0);
   raw.close();
+});
+
+test('account API enforces strict routes, safe JSON validation, and Secure cookie clearing on HTTPS', async (t) => {
+  const raw = new DatabaseSync(':memory:');
+  t.after(() => raw.close());
+  const db = database(raw);
+  const api = createAccountApi(db, createPrivateFiles(db), async () => new Response(null, { status: 404 }));
+  const origin = 'https://english30.test';
+  const register = await api.fetch(
+    new Request(origin + '/api/account/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'strict-user', password: 'strict-test-password' }),
+    }),
+  );
+  assert.equal(register.status, 200);
+  const { user } = await register.json();
+  const cookie = register.headers.get('Set-Cookie').split(';')[0];
+  const authHeaders = { Cookie: cookie, 'X-English30-Owner': user.id, 'Content-Type': 'application/json' };
+
+  // Trailing path segments and malformed receipt IDs must 404 instead of falling through.
+  assert.equal(
+    (await api.fetch(new Request(origin + '/api/learning/receipts/not-a-uuid', { headers: authHeaders }))).status,
+    404,
+  );
+  assert.equal(
+    (await api.fetch(new Request(origin + '/api/learning/extra', { headers: authHeaders }))).status,
+    404,
+  );
+  assert.equal(
+    (await api.fetch(new Request(origin + '/api/account/me/extra', { headers: authHeaders }))).status,
+    404,
+  );
+
+  // Non-object JSON and missing delta shapes return clean Chinese 400 errors without raw TypeError messages.
+  for (const payload of ['null', '[]', JSON.stringify({ saveId: crypto.randomUUID(), delta: {} })]) {
+    const bad = await api.fetch(
+      new Request(origin + '/api/learning', { method: 'POST', headers: authHeaders, body: payload }),
+    );
+    assert.equal(bad.status, 400);
+    const body = await bad.json();
+    assert.doesNotMatch(body.error, /TypeError|Cannot read/i);
+  }
+
+  // Account deletion over HTTPS must include Secure on the clearing cookie.
+  const del = await api.fetch(
+    new Request(origin + '/api/account/delete', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ password: 'strict-test-password' }),
+    }),
+  );
+  assert.equal(del.status, 200);
+  assert.match(del.headers.get('Set-Cookie'), /Max-Age=0/);
+  assert.match(del.headers.get('Set-Cookie'), /;\s*Secure/);
+});
+
+test('paperPdf escapes parentheses and jpegSize handles padded markers safely', async () => {
+  const paddedJpeg = Uint8Array.from([
+    0xff, 0xd8, 0xff, 0xff, 0xd0, 0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0x10, 0x00, 0x20, 0x03, 0x01, 0x11, 0x00,
+  ]);
+  assert.deepEqual(jpegSize(paddedJpeg), { width: 32, height: 16 });
+  assert.equal(jpegSize(Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x05])), null);
+
+  const blob = await paperPdf([{ width: 100, height: 200, missing: true, part: 'A(1)', number: 2 }], async () => {
+    throw new Error('should not read missing page');
+  });
+  const text = Buffer.from(await blob.arrayBuffer()).toString('latin1');
+  assert.match(text, /Original page unavailable - A\\\(1\\\) \/ 2/);
 });

@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
+import { accountPath } from './cloudflare/account-auth.mjs';
 import { audioDigestHeaders, wantsAudioDigest } from './cloudflare/audio-identity.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,22 +27,36 @@ const mime = {
 const server = http.createServer(async (req, res) => {
   try {
     const route = new URL(req.url, 'http://localhost').pathname;
-    if (/^\/api\/(account|papers|learning|images|ink|books)(\/|$)/.test(route)) {
-      accounts ||= import('./scripts/local-accounts.mjs').then((m) =>
-        m.createLocalAccounts(
-          root,
-          process.env.ENGLISH30_ACCOUNT_DIR || path.join(root, '..', '.local', 'accounts'),
-        ),
-      );
-      return await (
-        await accounts
-      )(req, res);
+    if (accountPath.test(route)) {
+      accounts ||= import('./scripts/local-accounts.mjs')
+        .then((m) =>
+          m.createLocalAccounts(
+            root,
+            process.env.ENGLISH30_ACCOUNT_DIR || path.join(root, '..', '.local', 'accounts'),
+          ),
+        )
+        .catch((error) => {
+          accounts = null;
+          throw error;
+        });
+      const handleAccount = await accounts;
+      return await handleAccount(req, res);
+    }
+    if (route === '/api/health' && ['GET', 'HEAD'].includes(req.method)) {
+      const payload = Buffer.from(JSON.stringify({ ok: true, release: 'local' }));
+      res.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Content-Length': payload.length,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      return res.end(req.method === 'HEAD' ? undefined : payload);
     }
     if (!['GET', 'HEAD'].includes(req.method)) {
-      res.writeHead(405);
+      res.writeHead(405, { Allow: 'GET, HEAD' });
       return res.end();
     }
-    const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    const pathname = decodeURIComponent(route);
     const file = path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
     if (!file.startsWith(root + path.sep)) {
       res.writeHead(403);
@@ -63,29 +78,31 @@ const server = http.createServer(async (req, res) => {
       end = info.size - 1,
       status = 200;
     if (req.headers.range) {
-      const match = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range);
-      if (!match) {
+      const match = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
+      if (!match || (!match[1] && !match[2])) {
         res.writeHead(416, { 'Content-Range': `bytes */${info.size}` });
         return res.end();
       }
-      start = Number(match[1]);
-      end = match[2] ? Math.min(Number(match[2]), end) : end;
-      if (start > end || start >= info.size) {
+      start = match[1] ? Number(match[1]) : Math.max(0, info.size - Number(match[2]));
+      end = match[1] && match[2] ? Math.min(Number(match[2]), info.size - 1) : info.size - 1;
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end || start >= info.size) {
         res.writeHead(416, { 'Content-Range': `bytes */${info.size}` });
         return res.end();
       }
       status = 206;
       headers['Content-Range'] = `bytes ${start}-${end}/${info.size}`;
     }
-    headers['Content-Length'] = end - start + 1;
+    headers['Content-Length'] = info.size === 0 ? 0 : end - start + 1;
     res.writeHead(status, headers);
-    if (req.method === 'HEAD') return res.end();
+    if (req.method === 'HEAD' || info.size === 0) return res.end();
     createReadStream(file, { start, end })
       .on('error', () => res.destroy())
       .pipe(res);
   } catch {
-    res.writeHead(404);
-    res.end('Not found');
+    if (!res.headersSent) {
+      res.writeHead(404);
+      res.end('Not found');
+    } else res.destroy();
   }
 });
 const port = Number(process.env.PORT || 4173),

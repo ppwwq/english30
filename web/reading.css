@@ -143,9 +143,7 @@
   border: 1px solid var(--rd-line);
   border-radius: 19px;
   padding: 26px;
-  box-shadow:
-    0 4px 0 -1px #eeeae1,
-    0 5px 0 0 #dedbd2;
+  box-shadow: none;
 }
 .rd-reading-grid {
   display: grid;
@@ -156,7 +154,7 @@
 .rd-passage {
   position: sticky;
   top: 90px;
-  max-height: 76vh;
+  max-height: 76dvh;
   overflow: auto;
   overscroll-behavior: contain;
   scroll-padding-top: 16px;
@@ -217,7 +215,7 @@
 .rd-questions {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 7px;
   min-width: 0;
 }
 .rd-question {
@@ -541,7 +539,7 @@
   }
   .rd-passage {
     position: static;
-    max-height: 58vh;
+    max-height: 58dvh;
     scroll-margin-top: 12px;
   }
   .rd-question-title {
@@ -719,4 +717,43 @@
   .rd-source-controls {
     align-items: stretch;
   }
+}
+
+html[data-theme='dark'] .rd-workspace {
+  --rd-paper: var(--surface);
+  --rd-ink: var(--ink);
+  --rd-line: var(--line);
+  --rd-muted: var(--ink-soft);
+  --rd-purple: var(--lilac);
+  --rd-lime: var(--lime);
+}
+html[data-theme='dark'] .rd-workspace .rd-primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--on-primary);
+}
+html[data-theme='dark'] .rd-workspace .rd-feedback > strong,
+html[data-theme='dark'] .rd-workspace .rd-evidence {
+  background: var(--gold-soft);
+  color: var(--ink);
+}
+html[data-theme='dark'] .rd-workspace .rd-bridge,
+html[data-theme='dark'] .rd-workspace .rd-pill,
+html[data-theme='dark'] .rd-workspace .rd-selected {
+  background: var(--pine-light);
+  color: var(--ink);
+}
+html[data-theme='dark'] .rd-workspace .rd-sentence:hover,
+html[data-theme='dark'] .rd-workspace .rd-token-hit,
+html[data-theme='dark'] .rd-workspace .rd-active-word {
+  background: rgb(184 175 247 / 24%) !important;
+  color: var(--ink) !important;
+}
+html[data-theme='dark'] .rd-workspace input,
+html[data-theme='dark'] .rd-workspace textarea {
+  caret-color: var(--lilac);
+}
+html[data-theme='dark'] .rd-workspace ::selection {
+  background: rgb(184 175 247 / 38%);
+  color: #f6f7fa;
 }

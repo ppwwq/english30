@@ -1,4 +1,5 @@
 import { confirmAction } from './confirmation.mjs';
+import { createButton as action, createElement as create } from './dom.mjs';
 import {
   studyStore,
   compareSentence,
@@ -14,18 +15,6 @@ import { listeningErrorLabels } from './core.mjs';
 import { readingPaperSelection, readingPaperTitle } from './reading-paper-catalogue.mjs';
 import { portableReadingBackup } from './reading-paper-storage.mjs';
 
-const create = (tag, className, text) => {
-  const n = document.createElement(tag);
-  if (className) n.className = className;
-  if (text !== undefined) n.textContent = text;
-  return n;
-};
-const action = (text, fn, className = 'button-quiet') => {
-  const b = create('button', className, text);
-  b.type = 'button';
-  b.addEventListener('click', fn);
-  return b;
-};
 const field = (
   label,
   value,
@@ -233,16 +222,16 @@ export async function mountTraining({ host, bridge }) {
   async function save() {
     if (bridge.requestSave) return bridge.requestSave();
     if (!studyStore.hasUnsaved()) {
-      notice('当前学习纪录已经保存。');
+      notice('当前学习记录已经保存。');
       return;
     }
     try {
       const snapshot = studyStore.prepareSave();
       const count = snapshot.state.records.length - studyStore.getSavedState().records.length;
       const summary = `${count} 条新增练习，以及当前原卷标记、错句、复习结果和训练安排。\n仅写入当前浏览器，包含阅读等模块已提交但未保存的记录。保存后会回读验证。`;
-      if (!(await confirmAction('保存本次学习纪录', summary, '确认保存'))) return;
+      if (!(await confirmAction('保存本次学习记录', summary, '确认保存'))) return;
       studyStore.save(snapshot);
-      notice('学习纪录已写入当前浏览器，并回读验证成功。');
+      notice('学习记录已写入当前浏览器，并回读验证成功。');
     } catch (e) {
       notice(`保存未完成：${e.message}`, true);
     }
@@ -268,7 +257,7 @@ export async function mountTraining({ host, bridge }) {
     if (!bridge.requestSave) {
       const toolbar = create('div', 'training-savebar');
       const unsaved = studyStore.hasUnsaved();
-      const saveButton = action('保存本次学习纪录', save, 'button-secondary');
+      const saveButton = action('保存本次学习记录', save, 'button-secondary');
       saveButton.id = 'training-save';
       saveButton.disabled = !unsaved;
       toolbar.append(
@@ -287,7 +276,7 @@ export async function mountTraining({ host, bridge }) {
   function finishActions(container) {
     const end = create('div', 'training-finish');
     end.append(
-      create('p', '', '已提交的作答会出现在复习卡。请用页面上方的「保存本次学习纪录」保留本次记录。'),
+      create('p', '', '已提交的作答会出现在复习卡。请用页面上方的「保存本次学习记录」保留本次记录。'),
       action('结束本次', () => navigate('review'), 'button-secondary'),
     );
     container.append(end);
@@ -322,7 +311,7 @@ export async function mountTraining({ host, bridge }) {
         () => {
           try {
             studyStore.setSettings({ startDate: start, minutes });
-            notice('安排已应用；点保存本次学习纪录后保留到下次。');
+            notice('安排已应用；点保存本次学习记录后保留到下次。');
           } catch (e) {
             notice(e.message, true);
           }
@@ -403,7 +392,7 @@ export async function mountTraining({ host, bridge }) {
       create(
         'p',
         'fine-print',
-        '选一天查看重点。日历中的“已保存”只表示该日有学习纪录，不代表整天训练已完成。',
+        '选一天查看重点。日历中的“已保存”只表示该日有学习记录，不代表整天训练已完成。',
       ),
     );
     const days = create('div', 'training-day-grid');
@@ -421,7 +410,7 @@ export async function mountTraining({ host, bridge }) {
         'training-day',
       );
       b.setAttribute('aria-pressed', String(date === selectedDate));
-      b.title = `${date}${learned.has(date) ? ' · 有已保存纪录' : ''}`;
+      b.title = `${date}${learned.has(date) ? ' · 有已保存记录' : ''}`;
       if (learned.has(date)) b.append(create('small', '', '已保存'));
       days.append(b);
     }
@@ -464,7 +453,7 @@ export async function mountTraining({ host, bridge }) {
       b.dataset.trainingMode = id;
       modes.append(b);
     }
-    modes.append(action('待复习与备份', () => navigate('review'), 'button-secondary'));
+    if (!bridge.requestSave) modes.append(action('复习与备份', () => navigate('review'), 'button-secondary'));
     tools.append(modes);
     layout.append(tools, work);
     host.append(layout);
@@ -882,7 +871,7 @@ export async function mountTraining({ host, bridge }) {
             },
           });
           captureWork();
-          notice('听写已核对；尚未写入正式学习纪录。');
+          notice('听写已核对；尚未写入正式学习记录。');
         } catch (e) {
           notice(e.message, true);
         }
@@ -939,6 +928,16 @@ export async function mountTraining({ host, bridge }) {
     utterance.onerror = () => notice('朗读未能开始，可按中文意思继续练习。', true);
     speechSynthesis.speak(utterance);
   }
+  function startParagraph() {
+    paragraphDraft = '';
+    paragraphRevision = '';
+    paragraphSubmitted = false;
+    paragraphPhase = 'first';
+    paragraphCaptured = null;
+    paragraphChecks = {};
+    paragraphStarted = Date.now();
+    render();
+  }
   function renderParagraph(work) {
     const paper = mode === 'paper2';
     const actualTask = content.paper2?.find((p) => p.id === paperId);
@@ -963,7 +962,7 @@ export async function mountTraining({ host, bridge }) {
           (paragraphDraft || paragraphRevision) &&
           !(await confirmAction(
             '切换写作题目？',
-            '切换题目将清空当前输入，已提交的学习纪录仍保留。',
+            '切换题目将清空当前输入，已提交的学习记录仍保留。',
             '切换题目',
           ))
         ) {
@@ -976,14 +975,7 @@ export async function mountTraining({ host, bridge }) {
         paperPrompt = chosen?.prompt || '';
         paperAudience = '';
         paperPurpose = '';
-        paragraphDraft = '';
-        paragraphRevision = '';
-        paragraphSubmitted = false;
-        paragraphPhase = 'first';
-        paragraphCaptured = null;
-        paragraphChecks = {};
-        paragraphStarted = Date.now();
-        render();
+        startParagraph();
       });
       taskLabel.append(taskSelect);
       sheet.append(taskLabel);
@@ -1036,14 +1028,7 @@ export async function mountTraining({ host, bridge }) {
       select.value = paragraphId;
       select.addEventListener('change', () => {
         paragraphId = select.value;
-        paragraphDraft = '';
-        paragraphRevision = '';
-        paragraphSubmitted = false;
-        paragraphPhase = 'first';
-        paragraphCaptured = null;
-        paragraphChecks = {};
-        paragraphStarted = Date.now();
-        render();
+        startParagraph();
       });
       label.append(select);
       sheet.append(
@@ -1296,7 +1281,7 @@ export async function mountTraining({ host, bridge }) {
       .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   }
   function renderReview() {
-    heading('复习与学习记录', '先关提示作答，再核对卡点。同题复测与新材料表现分别看；手动标记只代表自评。');
+    heading('复习与备份', '先关提示作答，再核对卡点。同题复测与新材料表现分别看；手动标记只代表自评。');
     const filters = create('div', 'training-tabs');
     for (const [id, title] of [
       ['all', '全部项目'],
@@ -1470,7 +1455,7 @@ export async function mountTraining({ host, bridge }) {
       create(
         'p',
         'fine-print',
-        '首次独立作答、指定结构练习、辅助练习和同题复测分开。次数只表示练过，不代表能力或 DSE 等级；尚未保存的修改不计入。新材料表现仍需用未练过的材料检验。',
+        '仅统计已保存的作答。练习次数不代表 DSE 等级。',
       ),
     );
     const groups = [
@@ -1531,9 +1516,9 @@ export async function mountTraining({ host, bridge }) {
     const history = [...saved.records, ...uniqueAttempts].sort(
       (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
     );
-    recent.append(create('summary', '', `查看最近已保存纪录（${history.length} 条）`));
+    recent.append(create('summary', '', `查看最近已保存记录（${history.length} 条）`));
     const ol = create('ol');
-    const more = action('查看更早纪录', appendHistory);
+    const more = action('查看更早记录', appendHistory);
     function appendHistory() {
       const start = ol.children.length;
       for (const r of history.slice(start, start + 12)) {
@@ -1573,7 +1558,7 @@ export async function mountTraining({ host, bridge }) {
     const section = create('section', 'training-backup');
     section.append(
       create('h2', '', '完整备份'),
-      create('p', 'fine-print', '备份包含已保存的学习纪录和听力标记。'),
+      create('p', 'fine-print', '备份包含已保存的学习记录和听力标记。'),
     );
     const buttons = create('div', 'training-actions');
     const exportButton = action(

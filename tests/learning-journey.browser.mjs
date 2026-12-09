@@ -75,7 +75,7 @@ try {
     'explicit reveal works before playing',
   );
   await page.locator('#focus-paper-drill-next').click();
-  assert.equal(await page.getByRole('button', { name: '保存本次学习纪录', exact: true }).count(), 1);
+  assert.equal(await page.getByRole('button', { name: '保存本次学习记录', exact: true }).count(), 1);
   assert.equal(await page.locator('#focused-drill-question').textContent(), 'Q2');
   await page.locator('#focused-drill-return').click();
   assert.equal(await page.locator('#transcript').isVisible(), true);

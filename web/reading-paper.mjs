@@ -18,6 +18,20 @@ const variants = { exam: '正式卷', practice: 'Practice Paper', sample: 'Sampl
 const titles = { text: '阅读原文', question: '题答卷', mixed: '阅读原卷', reference: '评分参考' };
 const taskKey = (paper, part) => `reading-paper:${paper.year}-${paper.variant}:${part.id}`;
 const readingErrors = ['定位不到依据', '理解有误', '答案不完整', '用词或拼写', '其他'];
+let pageText;
+
+function loadPageText() {
+  pageText ??= fetch(new URL('./content/reading-paper-text.json', import.meta.url))
+    .then((response) => {
+      if (!response.ok) throw new Error('文字版未能载入。');
+      return response.json();
+    })
+    .catch((error) => {
+      pageText = null;
+      throw error;
+    });
+  return pageText;
+}
 
 function button(text, action, className = 'button-secondary') {
   const node = document.createElement('button');
@@ -43,8 +57,13 @@ function createDocument(kind) {
     </div>
   </header>
   <div class="practice-page-wrap reading-paper-page" role="region" tabindex="-1" aria-label="${titles[kind]}" data-reading-paper-skip>
-    <div class="paper-page-stage"><img draggable="false" decoding="async" /></div>
+    <div class="paper-page-stage"><img draggable="false" decoding="async" fetchpriority="high" /></div>
     <p class="reading-paper-image-error" role="status" hidden></p>
+    <div class="reading-paper-page-text" hidden>
+      <p>文字由扫描图识别，可能有错字、错行或缺项。</p>
+      <p class="reading-paper-text-status" role="status" hidden></p>
+      <div lang="en"></div>
+    </div>
   </div>`;
   const heading = section.querySelector('header');
   const paging = section.querySelector('.reading-paper-paging');
@@ -52,7 +71,18 @@ function createDocument(kind) {
   const wrap = section.querySelector('.reading-paper-page');
   const stage = wrap.querySelector('.paper-page-stage');
   const img = stage.querySelector('img');
-  const error = wrap.querySelector('p');
+  const error = wrap.querySelector('.reading-paper-image-error');
+  const textPane = wrap.querySelector('.reading-paper-page-text');
+  const textStatus = textPane.querySelector('.reading-paper-text-status');
+  const textContent = textPane.querySelector('[lang]');
+  const textToggle = button('文字版', (event) => {
+    showText(!textVisible);
+    if (textVisible && event.detail === 0) wrap.focus({ preventScroll: true });
+  });
+  textToggle.setAttribute('aria-label', titles[kind] + '文字版');
+  textToggle.setAttribute('aria-pressed', 'false');
+  let textVisible = false;
+  let scanPosition = [0, 0];
   let pages = [],
     onPage,
     index = 0;
@@ -62,7 +92,11 @@ function createDocument(kind) {
   inkIcon(prev, 'prev', '上一页');
   inkIcon(next, 'next', '下一页');
   paging.prepend(prev);
-  paging.append(next, mountPaperZoom(wrap, stage, zoom, `reading-paper-zoom-${kind}`));
+  const zoomControl = mountPaperZoom(wrap, stage, zoom, `reading-paper-zoom-${kind}`);
+  paging.append(next, zoomControl);
+  if (kind !== 'reference') {
+    heading.append(textToggle);
+  }
   select.onchange = () => turn(Number(select.value));
   img.onerror = () => {
     error.textContent = '这页未能载入。';
@@ -70,8 +104,54 @@ function createDocument(kind) {
       ' ',
       button('重试', () => turn(index)),
     );
-    error.hidden = false;
+    error.hidden = textVisible;
   };
+
+  async function renderText() {
+    const page = pages[index];
+    const retryFocused = textStatus.contains(document.activeElement);
+    if (retryFocused) wrap.focus({ preventScroll: true });
+    textContent.replaceChildren();
+    textStatus.hidden = false;
+    textStatus.textContent = '正在载入本页文字…';
+    try {
+      const data = await loadPageText();
+      if (!textVisible || page !== pages[index]) return;
+      const value = data[page.id];
+      if (!value) {
+        textStatus.textContent = '这页暂无文字版，可切回扫描图。';
+        return;
+      }
+      const paragraphs = value.replaceAll('\r\n', '\n').split(/\n[ \t]*\n+/);
+      textContent.replaceChildren(...paragraphs.map((block) => {
+        const paragraph = document.createElement('p');
+        paragraph.textContent = block;
+        return paragraph;
+      }));
+      textStatus.hidden = true;
+    } catch {
+      if (!textVisible || page !== pages[index]) return;
+      textStatus.replaceChildren('文字版未能载入。', button('重试', renderText));
+    }
+  }
+
+  function showText(value) {
+    if (value === textVisible) return false;
+    if (value) scanPosition = [wrap.scrollLeft, wrap.scrollTop];
+    textVisible = value;
+    section.toggleAttribute('data-text-view', value);
+    textToggle.setAttribute('aria-pressed', String(value));
+    stage.hidden = value;
+    zoomControl.hidden = value;
+    textPane.hidden = !value;
+    wrap.tabIndex = value ? 0 : -1;
+    wrap.setAttribute('aria-label', titles[kind] + (value ? '文字版' : ''));
+    error.hidden = value || !img.complete || img.naturalWidth > 0;
+    if (value) void renderText();
+    wrap.scrollTo(...(value ? [0, 0] : scanPosition));
+    view.onTextViewChange?.();
+    return true;
+  }
 
   function turn(position) {
     index = Math.max(0, Math.min(position, pages.length - 1));
@@ -92,15 +172,18 @@ function createDocument(kind) {
       img.removeAttribute('style');
     }
     img.src = new URL(page.src, import.meta.url).href;
+    scanPosition = [0, 0];
     wrap.scrollTo(0, 0);
+    if (textVisible) void renderText();
     onPage?.(page, index);
   }
-  return {
+  const view = {
     section,
     heading,
     paging,
     wrap,
     stage,
+    showText,
     setPages(list, position = 0, callback) {
       pages = list;
       onPage = callback;
@@ -112,6 +195,7 @@ function createDocument(kind) {
       turn(position);
     },
   };
+  return view;
 }
 
 export function mountReadingPaper({ host, bridge = {}, catalogue }) {
@@ -548,13 +632,14 @@ export function mountReadingPaper({ host, bridge = {}, catalogue }) {
       },
     };
     ink = mountPaperInk(view.stage, tools, writing, submitted, 'reading-paper-');
+    view.onTextViewChange = syncMode;
     view.setPages(
       part.pages.filter(({ kind }) => kind === answerKind),
       positions[answerKind],
       (page, position) => {
         pageId = page.id;
         positions[answerKind] = position;
-        ink.show(mode === 'ink' ? pageId : null);
+        syncMode();
         checkpoint();
       },
     );
@@ -562,11 +647,16 @@ export function mountReadingPaper({ host, bridge = {}, catalogue }) {
 
     function useMode(next) {
       mode = next;
-      hand.setAttribute('aria-pressed', String(mode === 'ink'));
+      if (next !== 'ink' || !view.showText(false)) syncMode();
+      checkpoint();
+    }
+
+    function syncMode() {
+      const handwriting = mode === 'ink' && !view.section.hasAttribute('data-text-view');
+      hand.setAttribute('aria-pressed', String(handwriting));
       type.setAttribute('aria-pressed', String(mode === 'typed'));
       answer.hidden = mode !== 'typed';
-      ink.show(mode === 'ink' ? pageId : null);
-      checkpoint();
+      ink.show(handwriting ? pageId : null);
     }
   }
 

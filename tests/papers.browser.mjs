@@ -241,8 +241,9 @@ try {
     await page.locator('#paper-part').selectOption('B1');
     assert.equal(await page.locator('#paper-page').inputValue(), '9');
     assert.equal(await page.locator('#paper-audio-panel').isVisible(), false);
-    await page.locator('[data-source-ref]').first().tap();
-    if (await page.getByRole('dialog').isVisible()) await answerConfirmation(page, '打开资料');
+    await page.locator('#library-open-references').tap();
+    await page.getByRole('button', { name: /2025 MS/ }).tap();
+    await answerConfirmation(page, '打开资料');
     await page.waitForFunction(() => {
       const y = document.querySelector('.paper-reader-heading').getBoundingClientRect().y;
       return y >= 0 && y < innerHeight;
@@ -282,6 +283,7 @@ try {
     const key = 'english30-seen:reading-paper:2025-exam';
     await page.evaluate((item) => localStorage.removeItem(item), key);
     const exposure = () => page.evaluate((item) => localStorage.getItem(item), key);
+    await page.locator('#library-open-references').tap();
     await marking.tap();
     await answerConfirmation(page, '取消');
     assert.equal(await exposure(), null);
@@ -322,10 +324,33 @@ try {
     const key = 'english30-seen:reading-paper:2025-exam';
     for (const name of [/2025 MS/, /2025 CP/, /2025\.pdf/]) {
       await page.evaluate((item) => localStorage.removeItem(item), key);
+      await page.locator('#library-open-references').tap();
       await page.getByRole('button', { name }).tap();
       await answerConfirmation(page, '打开资料');
       await page.waitForFunction((item) => localStorage.getItem(item) === '1', key);
     }
+  });
+  await check('archive search follows the filters and switches the existing spring navigation', async () => {
+    const preview = page.locator('#library-open-preview');
+    const browse = page.locator('#library-open-references');
+    const search = page.getByRole('searchbox', { name: '搜索资料' });
+    const results = page.locator('#paper-references .paper-reference');
+    await preview.focus();
+    await preview.press('ArrowRight');
+    assert.equal(await browse.getAttribute('aria-pressed'), 'true');
+    assert.equal(await browse.evaluate((node) => node.matches(':focus-visible')), true);
+    await page.locator('#paper-paper').selectOption('1');
+    await search.fill('２０２５ marking');
+    assert.equal(await results.count(), 1);
+    assert.match(await results.first().innerText(), /2025 MS/);
+    await page.locator('#paper-year').selectOption('2024');
+    assert.equal(await results.count(), 0);
+    assert.match(await page.locator('#library-result-count').innerText(), /没有匹配/);
+    await search.clear();
+    assert.ok((await results.count()) > 0);
+    await browse.press('ArrowLeft');
+    assert.equal(await preview.getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#library-preview').isVisible(), true);
   });
   assert.deepEqual(report.errors, []);
 } finally {

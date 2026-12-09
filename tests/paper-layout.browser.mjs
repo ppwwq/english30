@@ -70,7 +70,7 @@ try {
         await context.close();
         assert.deepEqual(
           labels.map((item) => item.label),
-          ['听力练习', '阅读练习', '写句与复习', '我的原卷', '我的答卷', '训练计划'],
+          ['听力练习', '阅读练习', '写句与复习', '原卷资料库', '我的答卷', '训练计划'],
         );
         for (const label of labels)
           assert.ok(
@@ -142,6 +142,50 @@ try {
           JSON.stringify({ width, geometry }),
         );
       }
+    },
+  );
+  await check(
+    'library sidebar metadata fits its column and floating transcript stays above the fixed player',
+    async (result) => {
+      const context = await browser.newContext({
+        viewport: { width: 1005, height: 1048 },
+        reducedMotion: 'reduce',
+      });
+      const page = await context.newPage();
+      page.on('pageerror', (error) => report.errors.push(error.message));
+      await page.goto(new URL('#library', base).href);
+      await page.waitForFunction(() => document.querySelector('#paper-year')?.options.length > 3);
+      const library = await page.evaluate(() => {
+        const count = document.querySelector('.paper-count').getBoundingClientRect();
+        const docs = document.querySelector('.library-documents').getBoundingClientRect();
+        return { countRight: count.right, docsLeft: docs.left };
+      });
+      assert.ok(library.countRight <= library.docsLeft + 1, JSON.stringify(library));
+      await page.goto(new URL('#listening', base).href);
+      await page.waitForFunction(() => !document.querySelector('#play-pause').disabled);
+      await page.locator('#play-pause').click();
+      await page.waitForFunction(() => document.querySelector('#audio').currentTime > 0.05);
+      await page.locator('#submit-answers').click();
+      if (await page.getByRole('dialog', { name: '交整份 Task？' }).isVisible()) {
+        await page.getByRole('dialog').getByRole('button', { name: '确认交卷', exact: true }).click();
+      }
+      await page.locator('#review-paper-panel').waitFor();
+      const floatToggle = page.locator('#paper-float-transcript');
+      if ((await floatToggle.getAttribute('aria-expanded')) !== 'true') await floatToggle.click();
+      const grip = await page.locator('.caption-grip').boundingBox();
+      await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 + 500, { steps: 8 });
+      await page.mouse.up();
+      const bounds = await page.evaluate(() => {
+        const panel = document.querySelector('.transcript-panel.is-floating').getBoundingClientRect();
+        const player = document.querySelector('.player').getBoundingClientRect();
+        return { floatBottom: panel.bottom, playerTop: player.top };
+      });
+      result.library = library;
+      result.floatingTranscript = bounds;
+      await context.close();
+      assert.ok(bounds.floatBottom <= bounds.playerTop + 1, JSON.stringify(bounds));
     },
   );
   assert.deepEqual(report.errors, []);

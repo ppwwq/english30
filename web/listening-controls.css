@@ -25,12 +25,12 @@ body[data-view='listening'] .player {
   flex: none;
   flex-wrap: nowrap;
   justify-content: flex-end;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
 }
 .player .player-bottom :is(#mark-moment, #paper-float-transcript, .loop-more > summary) {
   min-height: 44px;
-  padding-inline: 8px;
+  padding-inline: 14px;
   white-space: nowrap;
 }
 .player #paper-float-transcript,
@@ -38,8 +38,9 @@ body[data-view='listening'] .player {
   margin: 0;
 }
 .player .loop-more > summary {
-  padding-block: 12px;
+  padding-block: 11px;
   line-height: 20px;
+  border: 1px solid transparent;
   border-radius: 22px;
 }
 .player .loop-more[open] > summary,
@@ -60,7 +61,7 @@ body[data-view='listening'] .player {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
-  box-shadow: 0 6px 24px #24374720;
+  box-shadow: var(--shadow-popover);
 }
 .player-menu-actions,
 .player-loop-controls {
@@ -125,7 +126,7 @@ body[data-view='listening'] .player {
     .player
     .player-bottom
     :is(#mark-moment, #paper-float-transcript, .loop-more > summary) {
-    padding-inline: 6px;
+    padding-inline: 11px;
     font-size: 13px;
   }
 }

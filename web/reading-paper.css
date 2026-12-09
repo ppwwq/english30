@@ -1,3 +1,9 @@
+body[data-view='reading-paper'] {
+  --reading-paper-gutter: clamp(12px, 2vw, 24px);
+  --page-gutter: var(--reading-paper-gutter);
+  --page-inner-max: calc(1440px - 2 * var(--reading-paper-gutter));
+}
+
 body[data-view='reading-paper'] .app-header {
   border-block-end-width: 0;
 }
@@ -7,7 +13,7 @@ body[data-view='reading-paper'] .app-header {
   gap: 10px;
   max-width: 1440px;
   margin-inline: auto;
-  padding: 16px clamp(12px, 2vw, 24px) 24px;
+  padding: 16px var(--reading-paper-gutter) 24px;
 }
 
 .reading-paper-heading,
@@ -45,9 +51,18 @@ body[data-view='reading-paper'] .app-header {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
   color: var(--ink);
   font-size: 0.925rem;
-  text-underline-offset: 0.2em;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.reading-paper-training:is(:hover, :focus-visible) {
+  background-color: var(--glass-button-hover, var(--surface));
+  border-color: var(--glass-button-hover-border, var(--line));
 }
 
 .reading-paper-controls label {
@@ -135,7 +150,7 @@ body[data-view='reading-paper'] .app-header {
 .reading-paper-documents {
   display: grid;
   grid-template-rows: minmax(0, 1fr);
-  gap: 10px;
+  gap: 5px;
   block-size: max(24rem, calc(100svh - 17rem));
   min-block-size: 0;
 }
@@ -146,7 +161,7 @@ body[data-view='reading-paper'] .app-header {
   min-width: 0;
   min-height: 0;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--reading-paper-radius, var(--radius));
   background: var(--surface);
 }
 
@@ -164,11 +179,49 @@ body[data-view='reading-paper'] .app-header {
 
 .reading-paper-paging,
 .reading-paper-modes {
-  gap: 4px;
+  gap: 6px;
 }
 
 .reading-paper-modes {
   padding: 3px 10px;
+}
+
+.reading-paper-modes button,
+.reading-paper-document-heading > .button-secondary {
+  border-radius: 10px;
+  padding-inline: 13px;
+}
+
+.reading-paper-page:has(.reading-paper-page-text:not([hidden])) {
+  cursor: auto;
+  touch-action: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.reading-paper-page-text {
+  min-height: 100%;
+  padding: clamp(12px, 2vw, 24px);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.reading-paper-page-text > p {
+  margin: 0 0 14px;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.reading-paper-page-text [lang] {
+  max-width: 70ch;
+  margin-inline: auto;
+  font: 1rem/1.6 var(--reading);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.reading-paper-page-text [lang] p {
+  margin: 0 0 0.85em;
 }
 
 .reading-paper-document > .ink-tools:not(:empty) {
@@ -211,7 +264,8 @@ body[data-view='reading-paper'] .app-header {
   min-height: 0;
   max-height: none;
   margin: 0 1px 1px;
-  border-radius: 0 0 calc(var(--radius) - 2px) calc(var(--radius) - 2px);
+  border-radius: 0 0 calc(var(--reading-paper-radius, var(--radius)) - 2px)
+    calc(var(--reading-paper-radius, var(--radius)) - 2px);
   background: var(--surface-muted);
   scrollbar-gutter: stable;
 }
@@ -220,7 +274,7 @@ body[data-view='reading-paper'] .app-header {
   outline-offset: -3px;
 }
 
-.reading-paper-document:has(.reading-paper-typed:not([hidden])) .reading-paper-page {
+#reading-paper-host .reading-paper-document:has(.reading-paper-typed:not([hidden])) .reading-paper-page {
   border-radius: 0;
 }
 
@@ -261,7 +315,8 @@ body[data-view='reading-paper'] .app-header {
 
 .reading-paper-actions .button-primary {
   width: auto;
-  min-width: 5.5rem;
+  min-width: 6.5rem;
+  padding-inline: 24px;
 }
 
 .reading-paper-checks {
@@ -287,11 +342,65 @@ body[data-view='reading-paper'] .app-header {
 }
 
 @media (min-width: 980px) and (orientation: landscape) {
+  /* Let wrapped controls and the footer take their natural height before sizing the two panes. */
+  body[data-view='reading-paper']:has(.reading-paper-host:not([data-focused='true'], [data-comparing='true']))
+    .app-shell {
+    display: flex;
+    flex-direction: column;
+    block-size: 100svh;
+    padding-block-end: 0;
+  }
+
+  body[data-view='reading-paper'] .app-header {
+    flex: none;
+    width: 100%;
+  }
+
+  .reading-paper-host:not([data-focused='true'], [data-comparing='true']) {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+
+    & .reading-paper-workspace {
+      flex: 1;
+      width: 100%;
+      min-block-size: 0;
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-rows: auto minmax(24rem, 1fr);
+      gap: 6px 16px;
+      padding-block: 4px max(8px, env(safe-area-inset-bottom));
+    }
+
+    & .reading-paper-heading {
+      gap: 4px 12px;
+    }
+
+    & .reading-paper-controls {
+      justify-content: flex-end;
+      min-width: 0;
+    }
+
+    & .reading-paper-phase {
+      margin-inline-start: 4px;
+    }
+
+    & :is(.reading-paper-documents, .reading-paper-status, .reading-paper-actions) {
+      grid-column: 1 / -1;
+    }
+
+    & .reading-paper-documents {
+      block-size: auto;
+    }
+  }
+
   .reading-paper-host:not([data-focused='true'])
     .reading-paper-documents:has(> .reading-paper-document + .reading-paper-document) {
+    --reading-paper-radius: 12px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: auto auto minmax(0, 1fr) auto;
     row-gap: 0;
+    column-gap: 3px;
 
     & > .reading-paper-document {
       display: grid;
@@ -302,6 +411,7 @@ body[data-view='reading-paper'] .app-header {
 
     & .reading-paper-document-heading {
       grid-area: 1 / 1 / 2 / -1;
+      padding: 2px 8px;
     }
 
     & .reading-paper-document:has(> .reading-paper-modes) > .reading-paper-document-heading {
@@ -311,11 +421,12 @@ body[data-view='reading-paper'] .app-header {
     & .reading-paper-modes {
       grid-area: 1 / 2;
       flex-wrap: nowrap;
-      padding: 4px 6px 4px 0;
+      padding: 2px 4px 2px 0;
     }
 
     & .ink-tools {
       grid-area: 2 / 1 / 3 / -1;
+      padding-block: 1px;
     }
 
     & .reading-paper-page {
@@ -328,6 +439,7 @@ body[data-view='reading-paper'] .app-header {
 
     & .reading-paper-typed {
       grid-area: 4 / 1 / 5 / -1;
+      padding: 4px 8px 6px;
     }
   }
 
@@ -408,7 +520,7 @@ body[data-view='reading-paper'] .app-header {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: 0 6px 24px rgb(35 39 45 / 14%);
+  box-shadow: var(--shadow-window);
   container-type: inline-size;
   container-name: reading-paper-window;
 }

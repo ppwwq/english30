@@ -98,7 +98,7 @@ try {
       await ready();
       await page.locator('#loop-more > summary').tap();
       await page.locator('#open-review-marks').tap();
-      await page.getByRole('button', { name: '恢复这份纪录，继续复盘' }).tap();
+      await page.getByRole('button', { name: '恢复这份记录，继续复盘' }).tap();
       assert.equal(await page.locator('#subtitle-offset').inputValue(), '0.4');
       await page.locator('#follow-toggle').tap();
       await page.locator('#loop-more > summary').tap();

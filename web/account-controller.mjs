@@ -9,7 +9,6 @@ import {
 } from './account-session.mjs';
 import { emptyBackup, learningDelta, applyLearningDelta } from './account-learning.mjs';
 import { validateBackup, LISTENING_KEY, STUDY_KEY } from './training-core.mjs';
-import { handwrittenImage, typedImages, paperSaveInfo } from './account-render.mjs';
 import { putJob, putJobs, jobsFor, removeJob } from './account-queue.mjs';
 import {
   clearReadingStorage,
@@ -24,6 +23,13 @@ const UUID = () => crypto.randomUUID();
 const versionPath = (id, v) => '/api/papers/' + id + '/versions/' + v;
 const isReading = (record) => record.module === 'reading' && !!record.details?.readingPaper;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// Paper rasterization pulls in perfect-freehand and ink tools; load only during cloud upload/import.
+let renderToolsPromise;
+const loadRenderTools = () =>
+  (renderToolsPromise ||= import('./account-render.mjs').catch((error) => {
+    renderToolsPromise = null;
+    throw error;
+  }));
 import { loadBooks, bookFor, bookPageEdits } from './answer-books.mjs';
 export function createAccountController({ studyStore, enterPaper, enterReading, canSwitch }) {
   let pending = 0,
@@ -353,6 +359,7 @@ export function createAccountController({ studyStore, enterPaper, enterReading, 
     const pages = new Map(originals.map((page) => [page.key, page]));
     const attempt = p.record.attempts.at(-1),
       images = {};
+    const { handwrittenImage, typedImages } = await loadRenderTools();
     for (const { key, page, strokes, reusable } of bookPageEdits(prior, p.record, p.touched, originals)) {
       if (missing.has(page.master)) continue;
       if (!strokes?.length) continue;
@@ -418,6 +425,7 @@ export function createAccountController({ studyStore, enterPaper, enterReading, 
         }
       }
     }
+    const { handwrittenImage, typedImages } = await loadRenderTools();
     for (const page of originals) {
       const strokes = ink[page.key];
       if (!strokes?.length || missing.has(page.master)) continue;
@@ -656,6 +664,7 @@ export function createAccountController({ studyStore, enterPaper, enterReading, 
       if (!/^paper-\d{4}-(exam|practice)-(a|b1)-task-\d+$/.test(record.lessonId)) continue;
       const r = await fetch('./papers/practice/' + record.lessonId + '.json');
       if (!r.ok) continue;
+      const { paperSaveInfo } = await loadRenderTools();
       const info = paperSaveInfo(await r.json()),
         last = record.attempts.at(-1),
         key = record.lessonId + '/' + record.savedAt;

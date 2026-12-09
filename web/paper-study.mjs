@@ -1,11 +1,7 @@
+import { escapeHtml as escape } from './dom.mjs';
 import { studyStore } from './training-core.mjs';
 import { paperDrillSentences, createPaperDrill } from './paper-study-core.mjs';
 
-const escape = (value) =>
-  String(value ?? '').replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-  );
 const clock = (value) => `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, '0')}`;
 
 export function mountPaperStudy({
@@ -132,7 +128,7 @@ export function mountPaperStudy({
     $('paper-drill-error').value = active.error;
     const r = active.outcome.record;
     message(
-      `${r.assisted ? '辅助练习' : r.phase === 'retest' ? '关提示复测' : '本次首答'}已暂存。选择卡点后，点页首“保存本次学习纪录”保留。`,
+      `${r.assisted ? '辅助练习' : r.phase === 'retest' ? '关提示复测' : '本次首答'}已暂存。选择卡点后，点页首“保存本次学习记录”保留。`,
     );
   }
   $('paper-drill-sentence').onchange = () => choose($('paper-drill-sentence').value);
@@ -161,7 +157,7 @@ export function mountPaperStudy({
     if (!active || active.outcome) return;
     try {
       if (studyStore.getState().records.length >= 10000)
-        throw new Error('学习纪录已达 10,000 条，本次未提交。请先导出完整备份，再整理浏览器中的旧纪录。');
+        throw new Error('学习记录已达 10,000 条，本次未提交。请先导出完整备份，再整理浏览器中的旧记录。');
       if (blank) active.answer = '';
       const outcome = active.drill.submit(active.answer);
       active.recordId = studyStore.addAttempt(outcome.record);
@@ -248,7 +244,10 @@ export function mountPaperStudy({
       }
       choose(sentenceId, retest);
       $('paper-drill').open = true;
-      $('paper-drill').scrollIntoView({ block: 'start', behavior: 'smooth' });
+      $('paper-drill').scrollIntoView({
+        block: 'start',
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      });
       return true;
     },
   };

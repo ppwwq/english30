@@ -63,7 +63,7 @@ try {
   await page.locator('#paper-word-mark').tap();
   assert.equal((await records()).paperMarks.length, 1);
   assert.equal(await page.evaluate(() => localStorage.getItem('english30-study-v1')), null);
-  const save = page.getByRole('button', { name: '保存本次学习纪录', exact: true });
+  const save = page.getByRole('button', { name: '保存本次学习记录', exact: true });
   const confirmSave = async (accept) => {
     await save.tap();
     const dialog = await answerConfirmation(page, accept ? '确认保存' : '取消');

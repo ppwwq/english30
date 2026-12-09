@@ -1,4 +1,5 @@
 import { confirmAction } from './confirmation.mjs';
+import { createButton as button, createElement as el } from './dom.mjs';
 import {
   createSession,
   visibleLesson,
@@ -20,7 +21,7 @@ import { bookFor, loadBooks } from './answer-books.mjs';
 import { paperSaveInfo } from './account-render.mjs';
 import { activeAccount, scopedKey } from './account-scope.mjs';
 import { mountPaperPractice } from './paper-practice.mjs';
-import { loadPaperCatalogue } from './paper-catalogue.mjs';
+import { loadLessonCatalogue, loadPaperCatalogue, loadPracticeCatalogue } from './paper-catalogue.mjs';
 import { inkIcon } from './ink-icons.mjs';
 import { taskQuestionPages } from './paper-question-pages.mjs';
 import { mountTranscriptWindow } from './transcript-window.mjs';
@@ -92,12 +93,6 @@ const formatTime = (n) => {
   n = Math.max(0, Number.isFinite(n) ? n : 0);
   return `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
 };
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 function status(message, error = false) {
   $('status').textContent = message;
   $('status').classList.toggle('is-error', error);
@@ -157,12 +152,6 @@ function guardReview() {
     return false;
   }
   return true;
-}
-function button(label, action, className = 'button-quiet') {
-  const b = el('button', className, label);
-  b.type = 'button';
-  b.addEventListener('click', action);
-  return b;
 }
 function empty(target, title, text) {
   target.replaceChildren();
@@ -908,6 +897,13 @@ function updateSubmission() {
   submit.title = label + '。' + progress;
 }
 
+const isFreshPaperTask = (entry) =>
+  entry.paperPractice &&
+  !entry.missingAudio &&
+  entry.exposure === 'fresh' &&
+  ['A', 'B1'].includes(entry.part) &&
+  entry.id !== lesson.id;
+
 function renderControls() {
   const isReview = review();
   if (document.body.dataset.listeningPhase !== session.phase)
@@ -922,14 +918,7 @@ function renderControls() {
   }
   updateSubmission();
   $('listening-next-actions').hidden = !isReview;
-  const fresh = catalogueWithStatus().some(
-    (entry) =>
-      entry.paperPractice &&
-      !entry.missingAudio &&
-      entry.exposure === 'fresh' &&
-      ['A', 'B1'].includes(entry.part) &&
-      entry.id !== lesson.id,
-  );
+  const fresh = catalogueWithStatus().some(isFreshPaperTask);
   $('listening-fresh').disabled = !fresh;
   $('listening-fresh').textContent = fresh ? '换未练过的 Task' : '暂无未练过的验证材料';
   for (const id of [
@@ -994,11 +983,11 @@ function renderSaved() {
     );
     target.append(
       button(
-        '恢复这份纪录，继续复盘',
+        '恢复这份记录，继续复盘',
         async () => {
           if (
             hasUnsavedListening() &&
-            !(await confirmAction('恢复学习纪录', '恢复会替换当前尚未保存的练习。', '恢复纪录'))
+            !(await confirmAction('恢复学习记录', '恢复会替换当前尚未保存的练习。', '恢复记录'))
           )
             return;
           resetPlayer();
@@ -1016,13 +1005,13 @@ function renderSaved() {
           revision = 0;
           saveRevision = 0;
           render();
-          status('已从当前浏览器恢复学习纪录，可以继续复盘或开始新一轮无字幕复测。');
+          status('已从当前浏览器恢复学习记录，可以继续复盘或开始新一轮无字幕复测。');
         },
         'button-secondary',
       ),
     );
   } catch {
-    target.append(el('p', 'fine-print', '此浏览器暂时无法读取已存纪录。'));
+    target.append(el('p', 'fine-print', '此浏览器暂时无法读取已存记录。'));
   }
 }
 
@@ -1175,7 +1164,7 @@ function renderMarks() {
             renderMarks();
             reviewMarksDialog.close();
             playRange(range.start, range.end);
-            status('片段已调整；保存本次学习纪录后，隔天仍可回听此范围。');
+            status('片段已调整；保存本次学习记录后，隔天仍可回听此范围。');
           } catch (error) {
             status(error.message, true);
           }
@@ -1632,7 +1621,7 @@ $('apply-subtitle-offset').addEventListener('click', () => {
     touch();
     clearHighlights();
     playSubtitle(sentence.start, sentence.end);
-    status('字幕同步已调整，保存本次学习纪录后会保留。');
+    status('字幕同步已调整，保存本次学习记录后会保留。');
   } catch (error) {
     status(error.message, true);
   }
@@ -1750,14 +1739,7 @@ $('lesson-select').addEventListener('change', async (event) => {
 $('listening-retest').addEventListener('click', () => $('phase-retest').click());
 $('listening-finish').addEventListener('click', () => navigateTo('review'));
 $('listening-fresh').addEventListener('click', () => {
-  const fresh = catalogueWithStatus().filter(
-    (entry) =>
-      entry.paperPractice &&
-      !entry.missingAudio &&
-      entry.exposure === 'fresh' &&
-      ['A', 'B1'].includes(entry.part) &&
-      entry.id !== lesson.id,
-  );
+  const fresh = catalogueWithStatus().filter(isFreshPaperTask);
   const next = fresh.find((entry) => entry.part === lesson.paper?.part) || fresh[0];
   if (next) navigateTo('listening', { lessonId: next.id });
 });
@@ -1783,7 +1765,7 @@ $('export-record').addEventListener('click', () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   status(
-    !hasUnsavedListening() ? '已导出刚才回读验证的学习纪录。' : '已导出上次保存的纪录；后续修改还未保存。',
+    !hasUnsavedListening() ? '已导出刚才回读验证的学习记录。' : '已导出上次保存的记录；后续修改还未保存。',
   );
 });
 document.addEventListener('keydown', (event) => {
@@ -1964,7 +1946,7 @@ export const listeningBridge = {
           renderSaved();
           status(
             revision !== savingRevision
-              ? '确认时的纪录已保存并完成回读；保存期间的新修改尚未保存。'
+              ? '确认时的记录已保存并完成回读；保存期间的新修改尚未保存。'
               : '已保存到当前浏览器，并完成回读验证。未提交输入不包含在内。',
           );
         }
@@ -2087,7 +2069,7 @@ export const listeningBridge = {
       return false;
     const last = record.attempts.at(-1);
     if (!lesson.questions.every((q) => last.results?.[q.id]))
-      throw new Error('这轮旧纪录的题号与当前材料不一致，无法在原卷上还原。');
+      throw new Error('这轮旧记录的题号与当前材料不一致，无法在原卷上还原。');
     const question = questionId && lesson.questions.find((q) => q.id === questionId);
     if (questionId && !question) throw new Error('这道旧题不在当前材料中。');
     const opening = navigateTo('listening', { lessonId });
@@ -2148,7 +2130,7 @@ export const listeningBridge = {
     const request = ++playbackRequest;
     if (lessonId && lesson?.id !== lessonId) {
       const entry = catalogue.find((x) => x.id === lessonId);
-      if (!entry) throw new Error('这条旧纪录对应的材料不在当前 DSE 目录中。');
+      if (!entry) throw new Error('这条旧记录对应的材料不在当前 DSE 目录中。');
       if (
         hasUnsavedListening() &&
         !(await confirmAction('切换材料并回听？', '切换材料会替换当前未保存的听力草稿。', '切换并回听'))
@@ -2207,10 +2189,12 @@ export const listeningBridge = {
 };
 
 async function initialiseListening() {
+  // Start all three catalogue requests together; paper failures keep their own error path.
+  const paperCatalogues = Promise.all([loadPracticeCatalogue(), loadPaperCatalogue()]);
+  paperCatalogues.catch(() => {});
   try {
-    const response = await fetch('./lesson-catalogue.json');
-    if (response.ok) {
-      const data = await response.json();
+    const data = await loadLessonCatalogue();
+    if (data) {
       const entries = Array.isArray(data) ? data : data.lessons;
       if (
         Array.isArray(entries) &&
@@ -2228,13 +2212,7 @@ async function initialiseListening() {
     /* Keep the known bundled starter if the catalogue is unavailable. */
   }
   try {
-    const [practice, originals] = await Promise.all([
-      fetch('./papers/practice-catalogue.json').then((response) => {
-        if (!response.ok) throw Error('原卷精练目录载入失败，请重试。');
-        return response.json();
-      }),
-      loadPaperCatalogue(),
-    ]);
+    const [practice, originals] = await paperCatalogues;
     const entries = practice.lessons
       .filter((e) => ['A', 'B1'].includes(e.part))
       .map((e) => ({ ...e, paperPractice: true }));

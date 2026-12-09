@@ -124,6 +124,7 @@ try {
   await page.goto(`${process.env.TEST_URL || 'http://127.0.0.1:4175'}/#papers`);
   await page.waitForSelector('#paper-task');
   await page.locator('#paper-task').selectOption('2');
+  await page.locator('#library-open-references').click();
   await page.locator('[data-source-ref="p-9f8236cfe333"]').click();
   await answerConfirmation(page, '打开资料');
   try {

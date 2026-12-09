@@ -2,6 +2,8 @@
 body[data-view='listening'] {
   --listening-gutter: clamp(18px, 3.4vw, 52px);
   --listening-pad: clamp(14px, 1.7vw, 25px);
+  --page-gutter: var(--listening-gutter);
+  --page-inner-max: calc(88rem - 2 * var(--listening-gutter));
 }
 #listening-panel {
   width: 100%;
@@ -74,7 +76,7 @@ body[data-view='listening'] #review-playback-controls:not([hidden]) + #open-revi
   background-color: var(--surface);
   padding-inline: 9px;
   color: var(--ink);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 400;
   cursor: pointer;
 }
@@ -121,8 +123,9 @@ body[data-view='listening'] #review-playback-controls:not([hidden]) + #open-revi
   padding-inline: 10px;
   margin-block: 6px;
 }
+body[data-listening-phase='review'] #listening-panel .study-grid,
 #listening-panel .study-grid:not(:has(.paper-writing-sheet)) {
-  gap: clamp(12px, 1.5vw, 22px);
+  gap: clamp(6px, 0.75vw, 11px);
 }
 #listening-panel .panel:not(.is-floating) {
   border-color: var(--line);
@@ -172,7 +175,7 @@ body[data-view='listening'] #review-playback-controls:not([hidden]) + #open-revi
   border-color: var(--ink-soft);
   color: var(--ink);
   background-color: var(--surface);
-  font-size: 15px;
+  font-size: 16px;
 }
 #practice-sources > details .practice-document-tools input {
   width: 3.5rem;
@@ -367,7 +370,7 @@ body[data-paper-answer='ink']:not([data-paper-focus='true']):not([data-listening
 }
 body[data-view='listening'] .player {
   background: var(--surface);
-  box-shadow: 0 -3px 15px color-mix(in srgb, var(--ink) 4%, transparent);
+  box-shadow: none;
 }
 body[data-view='listening'] .player-inner {
   max-width: calc(88rem - 2 * var(--listening-gutter));

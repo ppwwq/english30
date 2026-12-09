@@ -76,7 +76,7 @@ export function mountPaperZoom(wrap, stage, trigger, panelId = 'paper-zoom-panel
   wrap.addEventListener(
     'wheel',
     (e) => {
-      if (!e.ctrlKey) return;
+      if (stage.hidden || !e.ctrlKey) return;
       e.preventDefault();
       if (penDown()) return;
       set(percent * Math.exp(-e.deltaY * (e.deltaMode === 1 ? 16 : 1) * 0.008), e.clientX, e.clientY);
@@ -116,7 +116,7 @@ export function mountPaperGestures(wrap, stage, zoom) {
   wrap.addEventListener(
     'pointerdown',
     (e) => {
-      if (e.button !== 0 || e.target.closest('button')) return;
+      if (stage.hidden || e.button !== 0 || e.target.closest('button')) return;
       const onInk = e.target.closest('.paper-ink:not(.can-pan)');
       if (e.pointerType === 'pen') {
         if (pinch || pen !== null) {
@@ -159,6 +159,7 @@ export function mountPaperGestures(wrap, stage, zoom) {
   wrap.addEventListener(
     'pointermove',
     (e) => {
+      if (stage.hidden) return;
       if (pan?.id === e.pointerId) {
         wrap.scrollTo(pan.left + pan.x - e.clientX, pan.top + pan.y - e.clientY);
         block(e);

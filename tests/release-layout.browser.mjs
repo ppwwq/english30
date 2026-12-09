@@ -287,8 +287,12 @@ try {
   const b1Url = new URL(process.env.TEST_URL || 'http://127.0.0.1:4174');
   b1Url.hash = 'listening';
   await b1Page.goto(b1Url.href);
-  await b1Page.locator('#practice-part').selectOption('B1');
-  await b1Page.locator('#practice-task').selectOption('5');
+  await b1Page.waitForFunction(() => !document.getElementById('play-pause')?.disabled);
+  await b1Page.locator('#site-settings-open').click();
+  await b1Page.locator('#site-settings-dialog[open]').waitFor();
+  await b1Page.locator('select[data-drawer-paper="part"]').selectOption('B1');
+  await b1Page.locator('select[data-drawer-paper="task"]').selectOption('5');
+  await b1Page.locator('#site-settings-dialog .site-settings-heading button').click();
   const b1Questions = b1Page.locator('#questions');
   const longAnswer = b1Questions.locator('textarea.question-input');
   await longAnswer.fill('This line belongs to the same written answer.\n'.repeat(60));

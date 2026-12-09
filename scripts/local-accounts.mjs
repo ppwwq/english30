@@ -20,12 +20,19 @@ export async function createLocalAccounts(root, directory) {
         database.exec('COMMIT');
         return value;
       } catch (e) {
-        database.exec('ROLLBACK');
+        try {
+          database.exec('ROLLBACK');
+        } catch {}
         throw e;
       }
     },
   };
-  const filename = (key) => path.join(directory, 'objects', ...key.split('/'));
+  const objectsRoot = path.resolve(directory, 'objects');
+  const filename = (key) => {
+    const resolved = path.resolve(objectsRoot, ...String(key).split('/'));
+    if (!resolved.startsWith(objectsRoot + path.sep)) throw new Error('Invalid object key');
+    return resolved;
+  };
   const bucket = {
     async put(key, bytes) {
       const file = filename(key),
@@ -82,8 +89,12 @@ export async function createLocalAccounts(root, directory) {
       init.body = Readable.toWeb(req);
       init.duplex = 'half';
     }
-    const reply = await api.fetch(new Request('http://' + req.headers.host + req.url, init));
-    res.writeHead(reply.status, Object.fromEntries(reply.headers));
+    const host = req.headers.host || '127.0.0.1';
+    const reply = await api.fetch(new Request('http://' + host + req.url, init));
+    const responseHeaders = Object.fromEntries(reply.headers);
+    const cookies = reply.headers.getSetCookie?.();
+    if (cookies?.length) responseHeaders['set-cookie'] = cookies;
+    res.writeHead(reply.status, responseHeaders);
     if (reply.body)
       Readable.fromWeb(reply.body)
         .on('error', () => res.destroy())

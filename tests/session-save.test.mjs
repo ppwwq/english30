@@ -165,7 +165,7 @@ test('a rollback failure reports that persistence could not be verified and does
   storage.removeItem = () => {
     throw new Error('simulated rollback failure');
   };
-  await assert.rejects(saver.save(saver.prepare()), /恢复原纪录也未通过核实/);
+  await assert.rejects(saver.save(saver.prepare()), /恢复原记录也未通过核实/);
   assert.equal(studyStore.hasUnsaved(), true);
   assert.equal(acknowledged, false);
 });

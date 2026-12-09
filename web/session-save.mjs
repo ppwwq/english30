@@ -64,7 +64,7 @@ export function createSessionSaver({
           }
         }
         if (rollbackErrors.length) {
-          throw new Error('保存失败，恢复原纪录也未通过核实；当前练习仍保留在页面，请勿关闭。', {
+          throw new Error('保存失败，恢复原记录也未通过核实；当前练习仍保留在页面，请勿关闭。', {
             cause: error,
           });
         }

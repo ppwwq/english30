@@ -271,7 +271,7 @@ try {
       await ready(page, '2013');
       await page.locator('#loop-more > summary').tap();
       await page.locator('#open-review-marks').tap();
-      await page.getByRole('button', { name: '恢复这份纪录，继续复盘', exact: true }).tap();
+      await page.getByRole('button', { name: '恢复这份记录，继续复盘', exact: true }).tap();
       assert.equal(await page.locator('.question-input').first().inputValue(), 'my original paper answer');
       assert.equal(await page.locator('.self-check').first().inputValue(), 'correct');
       await page.locator('#transcript:not([aria-busy]) .word').first().waitFor({ state: 'attached' });

@@ -53,6 +53,43 @@ try {
   assert.equal(await submit.isDisabled(), true);
   assert.equal(await compare.count(), 0);
   assert.equal(await windows.count(), 0);
+  assert.ok(!requests.some((url) => url.endsWith('/reading-paper-text.json')));
+  const articleText = article.getByRole('button', { name: '阅读原文文字版' });
+  const articleRegion = article.getByRole('region', { name: '阅读原文文字版' });
+  await page.route(
+    '**/reading-paper-text.json',
+    (route) => route.fulfill({ status: 503 }),
+    { times: 1 },
+  );
+  await articleText.press('Enter');
+  assert.equal(await articleRegion.evaluate((node) => document.activeElement === node), true);
+  await article.getByRole('button', { name: '重试', exact: true }).press('Enter');
+  await article.getByText(/Celebrity Gossip/).first().waitFor();
+  assert.equal(await articleRegion.evaluate((node) => document.activeElement === node), true);
+  await page.keyboard.press('PageDown');
+  await page.waitForFunction(() => document.activeElement.scrollTop > 0);
+  assert.equal(await article.locator('img').isVisible(), false);
+  await articleText.tap();
+  assert.equal(await article.locator('img').isVisible(), true);
+  const questionText = sheet.getByRole('button', { name: '题答卷文字版' });
+  const handwriting = sheet.getByRole('button', { name: '手写', exact: true });
+  await questionText.tap();
+  await sheet.getByText(/According to paragraph 1, Joe Jonas/).waitFor();
+  assert.equal(await handwriting.getAttribute('aria-pressed'), 'false');
+  await sheet.getByRole('button', { name: '打字', exact: true }).tap();
+  assert.equal(await questionText.getAttribute('aria-pressed'), 'true');
+  await handwriting.tap();
+  assert.equal(await questionText.getAttribute('aria-pressed'), 'false');
+  assert.equal(await sheet.locator('.ink-tools').isVisible(), true);
+  await part.selectOption('B1');
+  await questionText.tap();
+  const textPane = sheet.locator('.reading-paper-page-text [lang]');
+  await textPane.getByText(/Image options:/).waitFor();
+  const b1Text = await textPane.innerText();
+  assert.match(b1Text, /\(iii\) If you want to learn how to cook your finds[\s\S]+24\. Identify/);
+  assert.match(b1Text, /Image options:[\s\S]+A\.[\s\S]+B\.[\s\S]+C\.[\s\S]+D\.[\s\S]+E\. A magnifying glass/);
+  await questionText.tap();
+  await part.selectOption('A');
   assert.equal(
     requests.some((url) => url.includes('p-9f8236cfe333')),
     false,
@@ -123,6 +160,10 @@ try {
   assert.match(await referenceWindow.locator('img').getAttribute('src'), /p-9f8236cfe333/);
 
   await page.setViewportSize({ width: 1180, height: 820 });
+  await page.waitForFunction(() => {
+    const pane = document.querySelector('.reading-paper-window[data-window="text"]');
+    return pane && pane.offsetWidth * 2 < pane.parentElement.clientWidth;
+  });
   const beforeMove = await articleWindow.boundingBox();
   await articleWindow.locator('[data-window-move]').press('ArrowRight');
   const movedByKey = await articleWindow.boundingBox();

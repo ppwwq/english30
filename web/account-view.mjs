@@ -1,4 +1,6 @@
 import { confirmAction } from './confirmation.mjs';
+import { createButton, createElement as node } from './dom.mjs';
+import { createIcon as icon } from './ink-icons.mjs';
 const phases = {
   first: '首次作答',
   independent: '首次作答',
@@ -20,18 +22,7 @@ function savedDate(value) {
   const date = new Date(value);
   return value && Number.isFinite(date.getTime()) ? dateFormat.format(date) : '';
 }
-function node(tag, className, text) {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  if (text != null) element.textContent = text;
-  return element;
-}
-function button(label, action, style = 'button-secondary') {
-  const control = node('button', style, label);
-  control.type = 'button';
-  control.addEventListener('click', action);
-  return control;
-}
+const button = (label, action, style = 'button-secondary') => createButton(label, action, style);
 function link(label, href, style) {
   const control = node('a', style, label);
   control.href = href;
@@ -63,16 +54,6 @@ function heading(text, level = 'h2') {
   const h = node(level, '', text);
   h.tabIndex = -1;
   return h;
-}
-function icon(name) {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('aria-hidden', 'true');
-  const use = document.createElementNS(ns, 'use');
-  use.setAttribute('href', new URL('./ink-icons.svg#' + name, import.meta.url).href);
-  svg.append(use);
-  return svg;
 }
 function optionsFrom(values, allLabel) {
   return [['', allLabel], ...values.map((value) => [value, value])];
@@ -212,7 +193,7 @@ export function mountAccountView(root, controller) {
     });
     const cover = node('aside', 'account-cover');
     const coverText = node('div', 'account-cover-caption');
-    coverText.append(heading('我的答卷'), node('p', '', '2025 正式卷 / Paper 3 / Part A'));
+    coverText.append(heading('答卷示例'), node('p', '', '2025 正式卷 / Paper 3 / Part A'));
     const sheet = node('img');
     // The public, blank question-book cover is independent of the signed-in user's papers.
     sheet.src = './papers/pages/p-e6f14047f00b/0001.webp';

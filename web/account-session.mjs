@@ -139,7 +139,9 @@ export async function resolveAccountIdentity() {
       retryLogout();
       return { user: null, offline: true };
     }
-    const response = await fetch('/api/account/me', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    const early = globalThis.__e30Me;
+    delete globalThis.__e30Me;
+    const response = await (early || fetch('/api/account/me', { cache: 'no-store', signal: AbortSignal.timeout(5000) }));
     if (!response.ok) throw Error('offline');
     ({ user } = await response.json());
     if (device().epoch !== pageEpoch) return { user: null, offline: true };

@@ -1,15 +1,72 @@
 import { confirmAction, dismissConfirmation } from './confirmation.mjs';
-import { listeningBridge } from './app.mjs';
 import { studyStore } from './training-core.mjs';
 import { createSessionSaver } from './session-save.mjs';
 import { showViewLoading } from './view-loading.mjs';
+import { loadViewStyles } from './view-styles.mjs';
 import { loadPaperCatalogue } from './paper-catalogue.mjs';
 
 import { createAccountController } from './account-controller.mjs';
-import { confirmAccountSave } from './account-confirm.mjs';
-import { mountAccountView } from './account-view.mjs';
 const accountHost = document.getElementById('account-host');
-let accountView;
+let accountView, accountViewPromise;
+let uiMotionPromise;
+const loadUiMotion = () =>
+  (uiMotionPromise ||= import('./ui-motion.mjs').catch((error) => {
+    uiMotionPromise = null;
+    throw error;
+  }));
+let listeningModule, listeningModulePromise, workspaceReader;
+const listeningEvents = new EventTarget();
+const pendingExposures = [];
+function loadListening() {
+  return (listeningModulePromise ||= import('./app.mjs')
+    .then((m) => {
+      listeningModule = m.listeningBridge;
+      if (workspaceReader) listeningModule.setWorkspaceReader(workspaceReader);
+      listeningModule.setNavigator(navigate);
+      listeningModule.onChange(() => listeningEvents.dispatchEvent(new Event('change')));
+      for (const info of pendingExposures.splice(0)) listeningModule.exposePaper(info);
+      return listeningModule;
+    })
+    .catch((error) => {
+      listeningModulePromise = null;
+      throw error;
+    }));
+}
+const listeningBridge = {
+  prepareCatalogue: () => loadListening().then((m) => m.prepareCatalogue()),
+  setWorkspaceReader(fn) {
+    workspaceReader = fn;
+    listeningModule?.setWorkspaceReader(fn);
+  },
+  continuePaper: (manifest, choice) => loadListening().then((m) => m.continuePaper(manifest, choice)),
+  getSaveState: () =>
+    listeningModule
+      ? listeningModule.getSaveState()
+      : { submitted: false, hasDraft: false, label: '听力', saved: false, lessonTitle: '' },
+  getSaveSnapshot: () => (listeningModule ? listeningModule.getSaveSnapshot() : null),
+  exposePaper(info) {
+    if (listeningModule) listeningModule.exposePaper(info);
+    else {
+      pendingExposures.push(info);
+      void loadListening().catch(() => {});
+    }
+  },
+  setNavigator() {},
+  getListeningState: () =>
+    listeningModule
+      ? listeningModule.getListeningState()
+      : { lesson: null, session: null, savedRecords: [], catalogue: [] },
+  onChange(fn) {
+    listeningEvents.addEventListener('change', fn);
+    return () => listeningEvents.removeEventListener('change', fn);
+  },
+  pauseListening: () => listeningModule?.pauseListening(),
+  refreshSaved: () => listeningModule?.refreshSaved(),
+  openLesson: (lessonId) => loadListening().then((m) => m.openLesson(lessonId)),
+  showMode: (mode) => loadListening().then((m) => m.showMode(mode)),
+  openSavedListening: (options) => loadListening().then((m) => m.openSavedListening(options)),
+  playListening: (options) => loadListening().then((m) => m.playListening(options)),
+};
 const account = createAccountController({
   studyStore,
   canSwitch: () =>
@@ -34,6 +91,7 @@ function refreshHomeAvatar() {
   homeAvatar.setAttribute('aria-label', label);
   homeAvatar.title = label;
   homeAvatar.replaceChildren(user ? Array.from(user.name)[0].toLocaleUpperCase() : guestIcon);
+  document.getElementById('site-settings-open')?.toggleAttribute('data-signed-in', !!user);
 }
 refreshHomeAvatar();
 const allowed = new Set([
@@ -56,6 +114,10 @@ let training,
   trainingPromise,
   readingPromise,
   readingPaperPromise,
+  papersMount,
+  trainingMount,
+  readingMount,
+  readingPaperMount,
   current = null,
   listeningMode = 'papers',
   generation = 0;
@@ -127,12 +189,12 @@ function refreshSessionBar() {
       saveMessage ||
       (queued ? '有 ' + queued + ' 次已确认的保存待上传，可从「我的答卷」重试。' : '') ||
       (unsubmitted
-        ? '尚有未提交输入，保存只包含已提交的纪录和标记；请先提交要保留的作答。'
+        ? '尚有未提交输入，保存只包含已提交的记录和标记；请先提交要保留的作答。'
         : pending
           ? `${plan.listening ? `待保存听力：${plan.listening.label}。` : ''}点击保存核对全部暂存内容；当前浏览的资料不会替换这份作答。`
           : account.state().user
             ? '确认保存后，可在「我的答卷」取回。'
-            : '学习纪录只留在当前浏览器，可从「复习与备份」导出。');
+            : '学习记录只留在当前浏览器，可从「复习与备份」导出。');
   } catch (error) {
     saveBar.hidden = false;
     saveButton.disabled = true;
@@ -152,7 +214,7 @@ async function requestSave() {
     await readingPaper?.readyToSave();
     plan = saver.prepare();
     if (!plan.changed) {
-      saveMessage = '没有新的已提交纪录需要保存。未提交输入不会自动保存。';
+      saveMessage = '没有新的已提交记录需要保存。未提交输入不会自动保存。';
       refreshSessionBar();
       return false;
     }
@@ -167,7 +229,7 @@ async function requestSave() {
       const labels = { reading: '阅读', integrated: 'B1 综合', writing: '写句', dictation: '短句听写' };
       for (const [module, label] of Object.entries(labels)) {
         const count = changed.filter((r) => r.module === module).length;
-        if (count) items.push(`${label}：${count} 条新增或更新纪录`);
+        if (count) items.push(`${label}：${count} 条新增或更新记录`);
       }
       if (!changed.length || plan.study.state.paperMarks.length)
         items.push('其他已暂存的复习标记、手动复习状态及设置');
@@ -175,6 +237,7 @@ async function requestSave() {
     const { user } = account.state();
     if (user) {
       job = account.capture(plan);
+      const { confirmAccountSave } = await import('./account-confirm.mjs');
       const decision = await confirmAccountSave({
         name: user.name,
         items,
@@ -189,7 +252,7 @@ async function requestSave() {
       staged = true;
     } else if (
       !(await confirmAction(
-        '保存本次学习纪录',
+        '保存本次学习记录',
         `${items.join('\n')}\n\n仅保存已提交的内容到当前浏览器，保存后回读验证。未提交的输入仍留在草稿中。`,
         '确认保存',
       ))
@@ -211,7 +274,7 @@ async function requestSave() {
           : '已存云端';
     }
     saveMessage = saver.prepare().changed
-      ? '确认时的纪录已完成回读验证；保存期间的新修改尚未保存。'
+      ? '确认时的记录已完成回读验证；保存期间的新修改尚未保存。'
       : hasUnsubmitted()
         ? '已完成回读验证。尚有未提交输入未保存，请提交后再保存。'
         : '已完成回读验证。可结束本次，或从「复习与备份」继续。';
@@ -290,7 +353,9 @@ async function navigate(view, options = {}) {
     else if (['papers', 'practice'].includes(options.mode)) listeningMode = options.mode;
   }
   const request = ++generation;
+  const previousFocus = document.activeElement;
   showViewLoading(view);
+  document.body.toggleAttribute('data-view-styles-pending', view !== 'home');
   current = view;
   document.body.dataset.view = view;
   document.body.dataset.listeningMode = listeningMode;
@@ -312,6 +377,17 @@ async function navigate(view, options = {}) {
   document.getElementById('change-paper').setAttribute('aria-expanded', 'false');
   document.getElementById('practice-picker').hidden = !listening || practice;
   const listeningPanel = document.getElementById('listening-panel');
+  const viewHost = accountPage
+    ? accountHost
+    : listening
+      ? listeningPanel
+      : readingPaperView
+        ? readingPaperHost
+        : paperView
+          ? paperHost
+          : readingView
+            ? readingHost
+            : trainingHost;
   listeningPanel.hidden = !listening;
   listeningPanel.inert = listening;
   document.querySelector('.player').hidden = !listening;
@@ -334,114 +410,183 @@ async function navigate(view, options = {}) {
   }
   if (previousView && previousView !== view) {
     window.scrollTo({ top: 0, behavior: 'instant' });
-    document.getElementById(home ? 'home-title' : 'home-back').focus({ preventScroll: true });
+    if (home) document.getElementById('home-title').focus({ preventScroll: true });
   }
+  let errorNotice;
   try {
+    // Download stylesheets, route modules and static catalogues in parallel, then clear
+    // data-view-styles-pending BEFORE mounting DOM so WebKit never caches stale visibility:hidden.
+    const stylesReady = loadViewStyles(view);
     if (accountPage) {
+      const moduleReady = accountView ? null : (accountViewPromise ||= import('./account-view.mjs').catch((error) => {
+        accountViewPromise = null;
+        throw error;
+      }));
+      const [, mod] = await Promise.all([stylesReady, moduleReady]);
+      if (request !== generation) return;
+      document.body.removeAttribute('data-view-styles-pending');
       refreshSessionBar();
-      if (!accountView) accountView = mountAccountView(accountHost, account);
+      if (!accountView) accountView = mod.mountAccountView(accountHost, account);
       else await accountView.refresh();
       if (previousView === 'home' && request === generation) accountView.focusLogin();
       return;
     }
     if (home) {
+      await stylesReady;
+      if (request !== generation) return;
+      document.body.removeAttribute('data-view-styles-pending');
       refreshSessionBar();
       return;
     }
     if (listening) {
+      const [, bridgeModule] = await Promise.all([stylesReady, loadListening(), loadUiMotion()]);
+      if (request !== generation) return;
+      document.body.removeAttribute('data-view-styles-pending');
       const changed = options.lessonId
-        ? await listeningBridge.openLesson(options.lessonId)
-        : await listeningBridge.showMode(listeningMode);
+        ? await bridgeModule.openLesson(options.lessonId)
+        : await bridgeModule.showMode(listeningMode);
       if (request !== generation) return;
       if (changed === false) {
         await navigate(previousView || 'home', { mode: previousMode, replace: true });
         return;
       }
-      listeningBridge.refreshSaved();
+      bridgeModule.refreshSaved();
       refreshSessionBar();
       return;
     }
     if (paperView) {
-      papers ||= await (papersPromise ||= Promise.all([import('./papers.mjs'), loadPaperCatalogue()])
-        .then(([m, catalogue]) => m.mountPapers({ host: paperHost, bridge, catalogue }))
-        .catch((error) => {
-          papersPromise = null;
+      const loader = papers
+        ? null
+        : (papersPromise ||= Promise.all([import('./papers.mjs'), loadPaperCatalogue()]).catch((error) => {
+            papersPromise = null;
+            throw error;
+          }));
+      const [, loaded] = await Promise.all([stylesReady, loader, loadUiMotion()]);
+      if (request !== generation) return;
+      document.body.removeAttribute('data-view-styles-pending');
+      if (!papers)
+        papers = await (papersMount ||= Promise.resolve(
+          loaded[0].mountPapers({ host: paperHost, bridge, catalogue: loaded[1] }),
+        ).catch((error) => {
+          papersMount = null;
           throw error;
         }));
-      if (request === generation) await papers.show(view, options);
-      else if (paperHost.hidden) papers.show('hidden');
+      if (request !== generation) {
+        if (paperHost.hidden) papers.show('hidden');
+        return;
+      }
+      await papers.show(view, options);
     } else if (readingPaperView) {
-      readingPaper ||= await (readingPaperPromise ||= Promise.all([
-        import('./reading-paper.mjs'),
-        loadPaperCatalogue(),
-      ])
-        .then(([m, catalogue]) => m.mountReadingPaper({ host: readingPaperHost, bridge, catalogue }))
-        .catch((error) => {
-          readingPaperPromise = null;
+      const loader = readingPaper
+        ? null
+        : (readingPaperPromise ||= Promise.all([import('./reading-paper.mjs'), loadPaperCatalogue()]).catch((error) => {
+            readingPaperPromise = null;
+            throw error;
+          }));
+      const [, loaded] = await Promise.all([stylesReady, loader]);
+      if (request !== generation) return;
+      document.body.removeAttribute('data-view-styles-pending');
+      if (!readingPaper)
+        readingPaper = await (readingPaperMount ||= Promise.resolve(
+          loaded[0].mountReadingPaper({ host: readingPaperHost, bridge, catalogue: loaded[1] }),
+        ).catch((error) => {
+          readingPaperMount = null;
           throw error;
         }));
-      if (request === generation) {
-        if ((await readingPaper.show(options)) === false) {
-          if (request !== generation) return false;
-          if (previousView && previousView !== view) await navigate(previousView, { replace: true });
-          return false;
-        }
-      } else if (readingPaperHost.hidden) readingPaper.hide();
+      if (request !== generation) {
+        if (readingPaperHost.hidden) readingPaper.hide();
+        return;
+      }
+      if ((await readingPaper.show(options)) === false) {
+        if (request !== generation) return false;
+        if (previousView && previousView !== view) await navigate(previousView, { replace: true });
+        return false;
+      }
     } else if (readingView) {
-      reading ||= await (readingPromise ||= import('./reading.mjs')
-        .then((m) => m.mountReading({ host: readingHost, bridge }))
-        .catch((error) => {
-          readingPromise = null;
-          throw error;
-        }));
-      if (request === generation) await reading.show(view, options);
+      const loader = reading
+        ? null
+        : (readingPromise ||= import('./reading.mjs').catch((error) => {
+            readingPromise = null;
+            throw error;
+          }));
+      const [, mod] = await Promise.all([stylesReady, loader]);
+      if (request !== generation) return;
+      document.body.removeAttribute('data-view-styles-pending');
+      if (!reading)
+        reading = await (readingMount ||= Promise.resolve(mod.mountReading({ host: readingHost, bridge })).catch(
+          (error) => {
+            readingMount = null;
+            throw error;
+          },
+        ));
+      if (request !== generation) return;
+      await reading.show(view, options);
     } else {
-      if (view === 'review' || view === 'today') void listeningBridge.prepareCatalogue();
-      training ||= await (trainingPromise ||= import('./training.mjs')
-        .then((m) => m.mountTraining({ host: trainingHost, bridge }))
-        .catch((error) => {
-          trainingPromise = null;
+      const needsListening = view === 'review' || view === 'today';
+      const loader = training
+        ? null
+        : (trainingPromise ||= import('./training.mjs').catch((error) => {
+            trainingPromise = null;
+            throw error;
+          }));
+      const [, mod] = await Promise.all([
+        stylesReady,
+        loader,
+        needsListening ? loadListening().then((m) => m.prepareCatalogue()).catch(() => {}) : null,
+      ]);
+      if (request !== generation) return;
+      document.body.removeAttribute('data-view-styles-pending');
+      if (!training)
+        training = await (trainingMount ||= Promise.resolve(
+          mod.mountTraining({ host: trainingHost, bridge }),
+        ).catch((error) => {
+          trainingMount = null;
           throw error;
         }));
-      if (request === generation) await training.show(view, options);
+      if (request !== generation) return;
+      await training.show(view, options);
     }
     refreshSessionBar();
   } catch (error) {
     if (request !== generation) return;
-    if (listening) {
-      const status = document.getElementById('status');
-      const retry = document.createElement('button');
-      retry.type = 'button';
-      retry.className = 'button-secondary';
-      retry.textContent = '重新载入';
-      retry.addEventListener('click', () => navigate(view, options));
-      status.replaceChildren(error.message, ' ', retry);
-      return;
-    }
-    const host = readingPaperView
-      ? readingPaperHost
-      : paperView
-        ? paperHost
-        : readingView
-          ? readingHost
-          : trainingHost;
-    host.replaceChildren();
-    const notice = document.createElement('div');
-    notice.className = 'shell-error';
-    notice.setAttribute('role', 'alert');
-    notice.textContent = `训练内容暂时没有载入：${error.message}`;
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.className = 'button-secondary';
     retry.textContent = '重新载入';
-    retry.addEventListener('click', () => navigate(view, options));
+    retry.addEventListener('click', () => navigate(view, { ...options, focusAfterRetry: true }));
+    if (listening) {
+      const status = document.getElementById('status');
+      status.replaceChildren(error.message, ' ', retry);
+      errorNotice = status;
+      return;
+    }
+    const notice = document.createElement('div');
+    notice.className = 'shell-error';
+    notice.setAttribute('role', 'alert');
+    notice.textContent = `训练内容暂时没有载入：${error.message}`;
     notice.append(document.createElement('br'), retry);
-    host.append(notice);
+    viewHost.replaceChildren(notice);
+    errorNotice = notice;
     return false;
   } finally {
     if (request === generation) {
       listeningPanel.inert = false;
+      document.body.removeAttribute('data-view-styles-pending');
       showViewLoading(null);
+      if (
+        (previousView !== view || options.focusAfterRetry) && !home &&
+        (document.activeElement === document.body || document.activeElement === previousFocus)
+      ) {
+        if (accountPage && !errorNotice) {
+          if (options.focusAfterRetry) accountView.focusLogin();
+        } else {
+          const target = errorNotice || viewHost.querySelector('h1');
+          if (target) {
+            target.tabIndex = -1;
+            target.focus({ preventScroll: true });
+          }
+        }
+      }
     }
   }
 }
@@ -500,6 +645,12 @@ homePanel.querySelector('.main-navigation').addEventListener('click', (event) =>
   navigate(link.dataset.view, link.dataset.view === 'listening' ? { mode: 'papers' } : {});
 });
 listeningBridge.setNavigator(navigate);
+globalThis.__e30DrawerContext = {
+  account,
+  navigate,
+  openLesson: (lessonId) => listeningBridge.openLesson(lessonId),
+  getView: () => ({ view: current || 'home', listeningMode }),
+};
 account
   .init()
   .catch(() => {})

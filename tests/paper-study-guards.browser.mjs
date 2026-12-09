@@ -189,7 +189,7 @@ try {
       });
       for (let i = 0; i < 2; i++) {
         await page.locator('#paper-drill-submit').click();
-        assert.match(await page.locator('#paper-drill-message').textContent(), /纪录已达/);
+        assert.match(await page.locator('#paper-drill-message').textContent(), /记录已达/);
         assert.equal(await page.locator('#paper-drill-answer').isDisabled(), false);
       }
     },

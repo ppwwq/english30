@@ -8,13 +8,34 @@
  */
 const tracks = document.querySelectorAll('.phase-switch');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+const reduceTransparency = matchMedia('(prefers-reduced-transparency: reduce)');
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const INSET = 5,
-  STRETCH = 26,
   RADIUS = 28,
   SLOP = 10,
   DEADZONE = 4,
   RUBBER = 0.55;
+
+let lensMod = null;
+let lensPromise = null;
+function ensureLens() {
+  if (lensMod || lensPromise || reduce.matches || reduceTransparency.matches) return;
+  lensPromise = import('./phase-lens.mjs')
+    .then((mod) => {
+      lensMod = mod;
+      new MutationObserver(() => mod.invalidateAll()).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['style', 'data-backdrop', 'data-backdrop-motion'],
+      });
+    })
+    .catch(() => {
+      lensPromise = null;
+    });
+}
+function integrateSpring(x, v, target, omega, zeta, h) {
+  v += (-omega * omega * (x - target) - 2 * zeta * omega * v) * h;
+  return [x + v * h, v];
+}
 for (const track of tracks) {
   const buttons = [...track.querySelectorAll(':scope > button')];
   const thumb = document.createElement('div');
@@ -34,6 +55,9 @@ for (const track of tracks) {
     right = 0,
     vl = 0,
     vr = 0,
+    lensOpen = 0,
+    vlens = 0,
+    movingRight = true,
     frame = 0,
     animation = null,
     drag = null,
@@ -49,11 +73,37 @@ for (const track of tracks) {
     );
   const paint = () => {
     thumb.style.clipPath = `inset(0 ${Math.max(0, innerWidth - right)}px 0 ${Math.max(0, left)}px round ${RADIUS - INSET}px)`;
+    if (
+      !reduce.matches &&
+      !reduceTransparency.matches &&
+      lensMod &&
+      (animation || drag?.live || lensOpen > 0.01)
+    ) {
+      lensMod.render(track, {
+        left,
+        right,
+        vx: (vl + vr) * 0.5,
+        lensOpen,
+        innerWidth,
+        trackWidth: track.clientWidth,
+        trackHeight: track.clientHeight,
+        inset: INSET,
+        radius: RADIUS,
+      });
+    } else {
+      lensMod?.hide(track);
+    }
   };
-  const stop = () => {
+  const pauseMotion = () => {
     cancelAnimationFrame(frame);
     frame = 0;
     animation = null;
+  };
+  const stop = () => {
+    pauseMotion();
+    lensOpen = 0;
+    vlens = 0;
+    lensMod?.hide(track);
   };
   function jump(index) {
     stop();
@@ -64,36 +114,27 @@ for (const track of tracks) {
     vl = vr = 0;
     paint();
   }
-  // Invert the x of cubic-bezier(.23,1,.32,1), matching the saved dilation.
-  function ease(t) {
-    let x = t;
-    for (let i = 0; i < 6; i++) {
-      const a = 1 - x;
-      const fx = 3 * a * a * x * 0.23 + 3 * a * x * x * 0.32 + x * x * x - t;
-      const dx = 3 * a * a * 0.23 + 6 * a * x * (0.32 - 0.23) + 3 * x * x * (1 - 0.32);
-      if (dx > 0.0001) x = clamp(x - fx / dx, 0, 1);
-    }
-    return 1 - Math.pow(1 - x, 3);
-  }
-  function land(to, velocity = null, flick = false, squash = true) {
+  function land(to, velocity = null, flick = false) {
     const s = slots[to];
     if (!s) return;
     if (reduce.matches) {
       jump(to);
       return;
     }
-    stop();
+    ensureLens();
+    pauseMotion();
     if (velocity !== null) vl = vr = clamp(velocity, -2000, 2000);
-    const dir = Math.sign(s.l + s.r - (left + right)) || 1;
+    movingRight = velocity ? velocity >= 0 : s.l + s.r >= left + right;
     animation = {
-      kind: 'spring',
+      kind: 'settle',
       to,
+      l: s.l,
+      r: s.r,
+      leadOmega: flick ? 27 : 30,
+      trailOmega: flick ? 20 : 24,
+      zeta: flick ? 0.84 : 0.92,
       start: performance.now(),
       last: performance.now(),
-      flick,
-      relax: false,
-      l: s.l + (squash && dir > 0 ? 3 : 0),
-      r: s.r + (squash && dir < 0 ? -3 : 0),
     };
     frame = requestAnimationFrame(step);
   }
@@ -105,16 +146,17 @@ for (const track of tracks) {
       jump(to);
       return;
     }
-    stop();
-    const gap = Math.max(Math.abs(a.l - b.l), Math.abs(a.r - b.r));
-    const u = Math.min(STRETCH / 100, gap ? ((b.r - b.l) * 0.26) / gap : 0);
+    ensureLens();
+    pauseMotion();
+    movingRight = b.l + b.r >= left + right;
     animation = {
-      kind: 'dilate',
-      fromL: left,
-      fromR: right,
-      l: b.l + (Math.min(a.l, b.l) - b.l) * u,
-      r: b.r + (Math.max(a.r, b.r) - b.r) * u,
+      kind: 'move',
       to,
+      l: b.l,
+      r: b.r,
+      leadOmega: 26,
+      trailOmega: 17,
+      zeta: 0.84,
       start: performance.now(),
       last: performance.now(),
     };
@@ -125,47 +167,27 @@ for (const track of tracks) {
     if (!a) return;
     const dt = clamp((now - a.last) / 1000, 0.001, 0.032);
     a.last = now;
-    if (a.kind === 'dilate') {
-      const t = ease(clamp((now - a.start) / 190, 0, 1)),
-        oldL = left,
-        oldR = right;
-      left = a.fromL + (a.l - a.fromL) * t;
-      right = a.fromR + (a.r - a.fromR) * t;
-      vl = (left - oldL) / dt;
-      vr = (right - oldR) / dt;
-      paint();
-      if (now - a.start >= 150) {
-        land(a.to, null, false, true);
-        return;
-      }
-    } else {
-      // Sub-stepped damped springs; restrained UI landing, mild flick momentum.
-      const omega = a.relax ? 40 : a.flick ? 27 : 34,
-        damping = a.flick && !a.relax ? 1.65 : 2;
-      const steps = Math.ceil(dt / 0.006),
-        h = dt / steps;
-      for (let i = 0; i < steps; i++) {
-        vl += (-omega * omega * (left - a.l) - damping * omega * vl) * h;
-        vr += (-omega * omega * (right - a.r) - damping * omega * vr) * h;
-        left += vl * h;
-        right += vr * h;
-      }
-      paint();
-      if (
-        (Math.abs(left - a.l) + Math.abs(right - a.r) < 0.08 && Math.abs(vl) + Math.abs(vr) < 1) ||
-        now - a.start > 1000
-      ) {
-        const s = slots[a.to];
-        if (!a.relax && (a.l !== s.l || a.r !== s.r)) {
-          a.l = s.l;
-          a.r = s.r;
-          a.relax = true;
-          a.start = now;
-        } else {
-          jump(a.to);
-          return;
-        }
-      }
+    const steps = Math.ceil(dt / 0.006),
+      h = dt / steps;
+    const omegaL = movingRight ? a.trailOmega : a.leadOmega;
+    const omegaR = movingRight ? a.leadOmega : a.trailOmega;
+    const activeMotion = Math.abs(left - a.l) + Math.abs(right - a.r) > 1.5 || Math.abs(vl) + Math.abs(vr) > 25;
+    const lensTarget = activeMotion ? 1 : 0;
+    for (let i = 0; i < steps; i++) {
+      [left, vl] = integrateSpring(left, vl, a.l, omegaL, a.zeta, h);
+      [right, vr] = integrateSpring(right, vr, a.r, omegaR, a.zeta, h);
+      [lensOpen, vlens] = integrateSpring(lensOpen, vlens, lensTarget, 24, 0.95, h);
+    }
+    lensOpen = clamp(lensOpen, 0, 1);
+    paint();
+    if (
+      (Math.abs(left - a.l) + Math.abs(right - a.r) < 0.12 &&
+        Math.abs(vl) + Math.abs(vr) < 1.2 &&
+        lensOpen < 0.02) ||
+      now - a.start > 1100
+    ) {
+      jump(a.to);
+      return;
     }
     frame = requestAnimationFrame(step);
   }
@@ -190,6 +212,7 @@ for (const track of tracks) {
   }
   function measure() {
     if (drag) cancel();
+    if (!track.clientWidth) return;
     innerWidth = track.clientWidth - INSET * 2;
     slots = buttons.map((b) => ({ l: b.offsetLeft - INSET, r: b.offsetLeft - INSET + b.offsetWidth }));
     committed = active();
@@ -227,7 +250,7 @@ for (const track of tracks) {
         offset: 0,
         w: 0,
       };
-      if (drag.onThumb) stop();
+      if (drag.onThumb) pauseMotion();
       else button.dataset.pressed = '';
       try {
         button.setPointerCapture(event.pointerId);
@@ -276,6 +299,10 @@ for (const track of tracks) {
       d.offset = x - left;
       d.w = right - left;
       track.dataset.held = '';
+      if (!reduce.matches && !reduceTransparency.matches) {
+        ensureLens();
+        lensOpen = Math.max(lensOpen, 0.85);
+      }
     }
     const l = x - d.offset,
       max = innerWidth - d.w;
@@ -292,6 +319,8 @@ for (const track of tracks) {
       left = l;
       right = l + d.w;
     }
+    const prev = d.hist.at(-2);
+    if (prev) vl = vr = clamp(((x - prev[1]) / Math.max(event.timeStamp - prev[0], 4)) * 1000, -2000, 2000);
     paint();
   });
   track.addEventListener('pointerup', (event) => {
@@ -351,10 +380,17 @@ for (const track of tracks) {
     if (!drag) travel(previous, next);
   });
   changes.observe(track, { attributes: true, subtree: true, attributeFilter: ['aria-pressed'] });
-  new ResizeObserver(measure).observe(track);
+  new ResizeObserver(() => {
+    measure();
+    lensMod?.invalidate(track);
+  }).observe(track);
   reduce.addEventListener('change', () => jump(active()));
-  measure();
-  document.fonts?.ready.then(measure);
+  reduceTransparency.addEventListener('change', () => jump(active()));
+  if (track.clientWidth) measure();
+  document.fonts?.ready.then(() => {
+    measure();
+    lensMod?.invalidate(track);
+  });
 }
 
 // Keep the actual fixed player above an on-screen keyboard without shrinking
@@ -365,6 +401,8 @@ let viewportFrame = 0;
 function updateViewport() {
   viewportFrame = 0;
   const vv = window.visualViewport;
+  root.style.setProperty('--visible-height', `${vv?.height || window.innerHeight}px`);
+  if (player.hidden) return;
   const editing = !!document.activeElement?.matches(
     'input:not([type="range"]):not([type="file"]),textarea,select,[contenteditable="true"]',
   );
@@ -373,16 +411,16 @@ function updateViewport() {
   root.classList.toggle('keyboard-open', keyboard);
   root.style.setProperty('--keyboard-offset', `${keyboard ? obscured : 0}px`);
   root.style.setProperty('--player-space', `${Math.ceil(player.getBoundingClientRect().height) + 20}px`);
-  root.style.setProperty('--visible-height', `${vv?.height || window.innerHeight}px`);
 }
 function scheduleViewport() {
   if (!viewportFrame) viewportFrame = requestAnimationFrame(updateViewport);
 }
 if (player) {
-  new ResizeObserver(scheduleViewport).observe(player);
-  window.visualViewport?.addEventListener('resize', scheduleViewport);
+  // Update viewport metrics synchronously on resize/ResizeObserver to prevent a 1-frame jump when .player wraps.
+  new ResizeObserver(updateViewport).observe(player);
+  window.visualViewport?.addEventListener('resize', updateViewport);
   window.visualViewport?.addEventListener('scroll', scheduleViewport);
-  window.addEventListener('resize', scheduleViewport);
+  window.addEventListener('resize', updateViewport);
   document.addEventListener('focusin', scheduleViewport);
   document.addEventListener('focusout', scheduleViewport);
   updateViewport();

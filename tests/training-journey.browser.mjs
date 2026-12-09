@@ -57,7 +57,7 @@ try {
       await answerConfirmation(page, '确认保存');
       await page.locator('.training-review-row').first().waitFor();
       assert.match(await page.locator('.training-statistics').innerText(), /指定结构首答/);
-      assert.match(await page.locator('.training-statistics').innerText(), /次数.*不代表.*能力/);
+      assert.match(await page.locator('.training-statistics').innerText(), /练习次数不代表 DSE 等级/);
       const card = page.locator('.training-review-row').first();
       assert.equal(await card.getByText('仅手动标记（自评）', { exact: true }).count(), 1);
       assert.equal(await card.getByRole('button', { name: '已能独立回忆', exact: true }).isVisible(), false);
@@ -193,7 +193,7 @@ try {
         assert.match(await question.innerText(), /漏听／选错信息/);
         assert.match(
           await tomorrow.locator('.training-statistics').innerText(),
-          /查看最近已保存纪录（1 条）/,
+          /查看最近已保存记录（1 条）/,
         );
         assert.doesNotMatch(await tomorrow.locator('.training-statistics').innerText(), /information/);
         await question.getByRole('button', { name: '回原题复盘' }).click();
@@ -218,7 +218,7 @@ try {
         await tomorrow.waitForFunction(() => document.querySelector('#session-save').disabled);
         await tomorrow.locator('#session-review').click();
         await history.locator('summary').click();
-        assert.match(await history.innerText(), /最近已保存纪录（2 条）/);
+        assert.match(await history.innerText(), /最近已保存记录（2 条）/);
         assert.equal(await question.count(), 0);
         assert.match(await tomorrow.locator('.training-review-list').innerText(), /Q2[\s\S]*拼写／词形/);
         const laterQuestion = tomorrow.locator('.training-review-row').filter({

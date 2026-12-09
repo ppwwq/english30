@@ -18,14 +18,20 @@ export function mountTranscriptWindow() {
     docked = false,
     geometry;
   const clamp = (n, low, high) => Math.max(low, Math.min(n, high));
+  const player = document.querySelector('.player');
+
+  function maxBottom() {
+    const h = window.innerHeight;
+    if (!player || player.hidden) return h;
+    const playerTop = player.getBoundingClientRect().top;
+    return playerTop > h / 2 && playerTop < h ? playerTop : h;
+  }
 
   function layout() {
     if (!open) return;
     const w = document.documentElement.clientWidth,
-      h = window.innerHeight,
       pad = 6;
-    const playerTop = document.querySelector('.player').getBoundingClientRect().top;
-    const bottom = playerTop > h / 2 && playerTop < h ? playerTop : h;
+    const bottom = maxBottom();
     geometry ??= {
       x: 18,
       y: Math.max(16, bottom - 264),
@@ -34,12 +40,12 @@ export function mountTranscriptWindow() {
     };
     const g = maximized ? { x: pad, y: pad, width: w, height: bottom - 2 * pad } : geometry;
     const width = clamp(g.width, Math.min(258, w - 2 * pad), w - 2 * pad);
-    const height = clamp(g.height, Math.min(165, h - 2 * pad), h - 2 * pad);
+    const height = clamp(g.height, Math.min(165, bottom - 2 * pad), bottom - 2 * pad);
     Object.assign(panel.style, {
       width: width + 'px',
       height: height + 'px',
       left: clamp(g.x, pad, w - width - pad) + 'px',
-      top: clamp(g.y, pad, h - height - pad) + 'px',
+      top: clamp(g.y, pad, bottom - height - pad) + 'px',
     });
   }
   function setOpen(value) {
@@ -81,12 +87,13 @@ export function mountTranscriptWindow() {
       active: () => open && !maximized,
       read: () => panel.getBoundingClientRect(),
       change(box, dx, dy) {
+        const bottom = maxBottom();
         geometry = sizing
           ? {
               x: box.x,
               y: box.y,
               width: Math.min(innerWidth - box.x - 6, box.width + dx),
-              height: Math.min(innerHeight - box.y - 6, box.height + dy),
+              height: Math.min(bottom - box.y - 6, box.height + dy),
             }
           : { x: box.x + dx, y: box.y + dy, width: box.width, height: box.height };
         layout();
@@ -96,11 +103,13 @@ export function mountTranscriptWindow() {
   adjust(grip, false);
   adjust(resize, true);
   window.addEventListener('resize', layout);
-  toggle.onclick = () => {
+  if (player) new ResizeObserver(layout).observe(player);
+  toggle.onclick = (event) => {
     if (open) dock();
     else {
       docked = false;
       setOpen(true);
+      if (event.detail === 0) grip.focus({ preventScroll: true });
     }
   };
   return {

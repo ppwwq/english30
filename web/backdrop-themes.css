@@ -1,0 +1,970 @@
+/* Ten non-purple flowing gradient presets plus a global background and color customizer. */
+.canvas-backdrop {
+  --cb-speed: 1;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  display: none;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.canvas-backdrop .cb-layer {
+  position: absolute;
+  will-change: transform, opacity;
+}
+
+html[data-backdrop-motion='gentle'] .canvas-backdrop {
+  --cb-speed: 1.8;
+}
+
+@media screen {
+  html[data-backdrop='default'] body {
+    background-color: var(--backdrop-base, var(--canvas-bg));
+    background-image:
+      radial-gradient(ellipse 85% 42% at -10% 9rem, #fff 0%, transparent 100%),
+      radial-gradient(ellipse 104% 20% at -5% 34rem, rgb(255 255 255 / 78%), transparent 89%),
+      repeating-linear-gradient(
+        116deg,
+        rgb(255 255 255 / 16%) 0,
+        transparent 1.6px 4px,
+        color-mix(in srgb, var(--backdrop-b, #0b3d91) 2.5%, transparent) 4.6px,
+        transparent 5.5px 8px
+      ),
+      radial-gradient(
+        ellipse 82% 49% at 96% 21rem,
+        color-mix(in srgb, var(--backdrop-a, #00a3d9) 29%, transparent),
+        color-mix(in srgb, var(--backdrop-a, #00a3d9) 13%, transparent) 44%,
+        transparent 100%
+      ),
+      radial-gradient(
+        ellipse 100% 53% at 1% 63rem,
+        color-mix(in srgb, var(--backdrop-b, #0b3d91) 22%, transparent),
+        color-mix(in srgb, var(--backdrop-b, #0b3d91) 9%, transparent) 47%,
+        transparent 100%
+      ),
+      linear-gradient(
+        130deg,
+        #fff 5%,
+        color-mix(in srgb, var(--backdrop-base, var(--canvas-bg)) 55%, #fff) 53%,
+        var(--backdrop-base, var(--canvas-bg))
+      );
+  }
+
+  html[data-backdrop]:not([data-theme='dark']) {
+    --canvas-bg: var(--backdrop-base, #e8eff6);
+  }
+
+  html[data-backdrop]:not([data-backdrop='default']) body {
+    background-color: var(--backdrop-base, var(--canvas-bg));
+    background-image: none;
+  }
+
+  html[data-backdrop]:not([data-backdrop='default']) .canvas-backdrop {
+    display: block;
+    background: linear-gradient(
+      135deg,
+      #fff 4%,
+      color-mix(in srgb, var(--backdrop-base, #e8eff6) 72%, #fff) 48%,
+      var(--backdrop-base, #e8eff6) 100%
+    );
+  }
+
+  /* 01 雾蓝慢漂 — multi-stop elliptical orbits + fine static diagonal silk weave */
+  html[data-backdrop='drift-mist'] .cb-1 {
+    inset: -28%;
+    background: radial-gradient(
+      ellipse 56% 44% at 72% 28%,
+      color-mix(in srgb, var(--backdrop-a, #00a3d9) 42%, transparent),
+      color-mix(in srgb, var(--backdrop-a, #00a3d9) 16%, transparent) 48%,
+      transparent 78%
+    );
+    animation: cb-orbit-a calc(9s * var(--cb-speed, 1)) ease-in-out infinite;
+  }
+
+  html[data-backdrop='drift-mist'] .cb-2 {
+    inset: -28%;
+    background: radial-gradient(
+      ellipse 60% 48% at 24% 72%,
+      color-mix(in srgb, var(--backdrop-b, #1d5bbf) 36%, transparent),
+      color-mix(in srgb, var(--backdrop-b, #1d5bbf) 13%, transparent) 48%,
+      transparent 78%
+    );
+    animation: cb-orbit-b calc(11s * var(--cb-speed, 1)) ease-in-out infinite;
+  }
+
+  html[data-backdrop='drift-mist'] .cb-3 {
+    inset: -22%;
+    background: radial-gradient(
+      ellipse 60% 38% at 26% 20%,
+      rgb(255 255 255 / 88%),
+      color-mix(in srgb, var(--backdrop-c, #7dd3fc) 34%, transparent) 52%,
+      transparent 82%
+    );
+    animation: cb-breathe-soft calc(7.5s * var(--cb-speed, 1)) ease-in-out infinite alternate;
+  }
+
+  html[data-backdrop='drift-mist'] .cb-4 {
+    inset: 0;
+    background: repeating-linear-gradient(
+      116deg,
+      rgb(255 255 255 / 16%) 0,
+      transparent 1.6px 4px,
+      color-mix(in srgb, var(--backdrop-b, #1d5bbf) 4%, transparent) 4.6px,
+      transparent 5.5px 8px
+    );
+  }
+
+  /* 02 潮汐丝纹 — horizontal ocean swells + angled sheen sweeping over fine diagonal silk weave */
+  html[data-backdrop='silk-tide'] .cb-1 {
+    inset: -24% -34%;
+    background:
+      radial-gradient(
+        ellipse 62% 44% at 28% 36%,
+        color-mix(in srgb, var(--backdrop-a, #38b6d1) 42%, transparent),
+        transparent 72%
+      ),
+      radial-gradient(
+        ellipse 56% 42% at 74% 66%,
+        color-mix(in srgb, var(--backdrop-b, #0e6ba8) 36%, transparent),
+        transparent 74%
+      );
+    animation: cb-sway-x calc(8s * var(--cb-speed, 1)) ease-in-out infinite alternate;
+  }
+
+  html[data-backdrop='silk-tide'] .cb-2 {
+    inset: -24% -34%;
+    background: linear-gradient(
+      102deg,
+      transparent 20%,
+      rgb(255 255 255 / 66%) 42%,
+      color-mix(in srgb, var(--backdrop-c, #a8e1f0) 38%, transparent) 56%,
+      transparent 78%
+    );
+    filter: blur(22px);
+    animation: cb-sway-x-rev calc(10.5s * var(--cb-speed, 1)) ease-in-out infinite alternate;
+  }
+
+  html[data-backdrop='silk-tide'] .cb-3 {
+    inset: 0;
+    background: repeating-linear-gradient(
+      120deg,
+      rgb(255 255 255 / 20%) 0,
+      transparent 2px 5px,
+      color-mix(in srgb, var(--backdrop-b, #0e6ba8) 4.5%, transparent) 5.5px,
+      transparent 7px 12px
+    );
+  }
+
+  /* 03 晨潮光带 — two luminous diagonal light ribbons sweeping morning sky blue & apricot */
+  html[data-backdrop='morning-ribbon'] .cb-1 {
+    inset: -20%;
+    background: radial-gradient(
+      ellipse 78% 42% at 24% 26%,
+      rgb(255 255 255 / 82%),
+      color-mix(in srgb, var(--backdrop-c, #9be3ec) 30%, transparent) 52%,
+      transparent 82%
+    );
+  }
+
+  html[data-backdrop='morning-ribbon'] .cb-2 {
+    inset: -34% -28%;
+    background: linear-gradient(
+      108deg,
+      transparent 16%,
+      color-mix(in srgb, var(--backdrop-a, #6ea8e8) 38%, transparent) 38%,
+      color-mix(in srgb, var(--backdrop-c, #9be3ec) 32%, transparent) 54%,
+      transparent 74%
+    );
+    filter: blur(26px);
+    animation: cb-ribbon-a calc(9s * var(--cb-speed, 1)) ease-in-out infinite alternate;
+  }
+
+  html[data-backdrop='morning-ribbon'] .cb-3 {
+    inset: -34% -28%;
+    background: linear-gradient(
+      116deg,
+      transparent 24%,
+      color-mix(in srgb, var(--backdrop-b, #f2b686) 38%, transparent) 46%,
+      rgb(255 255 255 / 55%) 60%,
+      transparent 78%
+    );
+    filter: blur(30px);
+    animation: cb-ribbon-b calc(12s * var(--cb-speed, 1)) ease-in-out infinite alternate;
+  }
+
+  /* 04 冰薄荷呼吸 — three concentric glacial-mint halos scaling and drifting in staggered phases */
+  html[data-backdrop='mint-breathe'] .cb-1 {
+    inset: -28%;
+    background: radial-gradient(
+      circle at 64% 38%,
+      color-mix(in srgb, var(--backdrop-a, #4fd1b5) 42%, transparent),
+      color-mix(in srgb, var(--backdrop-a, #4fd1b5) 14%, transparent) 44%,
+      transparent 72%
+    );
+    animation: cb-pulse-1 calc(6.5s * var(--cb-speed, 1)) ease-in-out infinite alternate;
+  }
+
+  html[data-backdrop='mint-breathe'] .cb-2 {
+    inset: -28%;
+    background: radial-gradient(
+      circle at 30% 68%,
+      color-mix(in srgb, var(--backdrop-b, #56b4d3) 40%, transparent),
+      color-mix(in srgb, var(--backdrop-b, #56b4d3) 13%, transparent) 46%,
+      transparent 74%
+    );
+    animation: cb-pulse-2 calc(8.5s * var(--cb-speed, 1)) ease-in-out infinite alternate;
+  }
+
+  html[data-backdrop='mint-breathe'] .cb-3 {
+    inset: -22%;
+    background: radial-gradient(
+      circle at 48% 48%,
+      rgb(255 255 255 / 78%),
+      color-mix(in srgb, var(--backdrop-c, #b8ede0) 36%, transparent) 44%,
+      transparent 76%
+    );
+    animation: cb-pulse-3 calc(10.5s * var(--cb-speed, 1)) ease-in-out infinite alternate;
+  }
+
+  /* 05 旋涡晴环 — dual counter-rotating conic vortices + specular core */
+  html[data-backdrop='orbital-halo'] .cb-1 {
+    left: -38%;
+    top: -38%;
+    width: 176%;
+    height: 176%;
+    background: conic-gradient(
+      from 20deg at 52% 48%,
+      color-mix(in srgb, var(--backdrop-a, #2ea8e6) 38%, transparent) 0deg,
+      rgb(255 255 255 / 66%) 72deg,
+      color-mix(in srgb, var(--backdrop-b, #2563eb) 34%, transparent) 150deg,
+      color-mix(in srgb, var(--backdrop-c, #7be0dc) 38%, transparent) 240deg,
+      rgb(255 255 255 / 58%) 310deg,
+      color-mix(in srgb, var(--backdrop-a, #2ea8e6) 38%, transparent) 360deg
+    );
+    filter: blur(44px);
+    animation: cb-orbit-spin calc(16s * var(--cb-speed, 1)) linear infinite;
+  }
+
+  html[data-backdrop='orbital-halo'] .cb-2 {
+    left: -34%;
+    top: -34%;
+    width: 168%;
+    height: 168%;
+    background: conic-gradient(
+      from 140deg at 46% 52%,
+      transparent 0deg,
+      color-mix(in srgb, var(--backdrop-c, #7be0dc) 34%, transparent) 90deg,
+      transparent 180deg,
+      color-mix(in srgb, var(--backdrop-a, #2ea8e6) 28%, transparent) 270deg,
+      transparent 360deg
+    );
+    filter: blur(48px);
+    animation: cb-orbit-spin calc(22s * var(--cb-speed, 1)) linear infinite reverse;
+  }
+
+  html[data-backdrop='orbital-halo'] .cb-3 {
+    inset: -14%;
+    background: radial-gradient(
+      ellipse 52% 44% at 32% 28%,
+      rgb(255 255 255 / 72%),
+      transparent 74%
+    );
+    animation: cb-breathe-soft calc(8s * var(--cb-speed, 1)) ease-in-out infinite alternate;
+  }
+
+  /* 06 暖砂日光 — three undulating warm water-caustic ribbons */
+  html[data-backdrop='sunlit-sand'] .cb-1 {
+    inset: -26%;
+    background: radial-gradient(
+      ellipse 72% 30% at 64% 24%,
+      color-mix(in srgb, var(--backdrop-a, #eab676) 44%, transparent),
+      transparent 72%
+    );
+    animation: cb-caustic-a calc(6s * var(--cb-speed, 1)) ease-in-out infinite alternate;
+  }
+
+  html[data-backdrop='sunlit-sand'] .cb-2 {
+    inset: -26%;
+    background: radial-gradient(
+      ellipse 68% 28% at 34% 60%,
+      color-mix(in srgb, var(--backdrop-b, #d9c573) 40%, transparent),
+      transparent 74%
+    );
+    animation: cb-caustic-b calc(7.8s * var(--cb-speed, 1)) ease-in-out infinite alternate;
+  }
+
+  html[data-backdrop='sunlit-sand'] .cb-3 {
+    inset: -26%;
+    background: radial-gradient(
+      ellipse 64% 34% at 72% 82%,
+      color-mix(in srgb, var(--backdrop-c, #9ed5df) 38%, transparent),
+      transparent 76%
+    );
+    animation: cb-caustic-c calc(9.6s * var(--cb-speed, 1)) ease-in-out infinite alternate;
+  }
+
+  /* 07 青瓷细雨 — swaying celadon mist curtains + two half-phase cascading rain-light veils */
+  html[data-backdrop='celadon-rain'] .cb-1 {
+    inset: -24%;
+    background:
+      radial-gradient(
+        ellipse 46% 86% at 24% 48%,
+        color-mix(in srgb, var(--backdrop-a, #66b8be) 38%, transparent),
+        transparent 72%
+      ),
+      radial-gradient(
+        ellipse 46% 82% at 76% 52%,
+        color-mix(in srgb, var(--backdrop-b, #7ec29e) 36%, transparent),
+        transparent 74%
+      );
+    animation: cb-sway-x calc(9s * var(--cb-speed, 1)) ease-in-out infinite alternate;
+  }
+
+  html[data-backdrop='celadon-rain'] .cb-2,
+  html[data-backdrop='celadon-rain'] .cb-3 {
+    inset: -28% 0;
+    background:
+      radial-gradient(
+        ellipse 14% 38% at 18% 36%,
+        color-mix(in srgb, var(--backdrop-a, #66b8be) 32%, transparent),
+        transparent 72%
+      ),
+      radial-gradient(
+        ellipse 16% 42% at 48% 58%,
+        rgb(255 255 255 / 72%),
+        transparent 74%
+      ),
+      radial-gradient(
+        ellipse 15% 36% at 80% 30%,
+        color-mix(in srgb, var(--backdrop-c, #bfe3e0) 38%, transparent),
+        transparent 74%
+      );
+    filter: blur(18px);
+    animation: cb-rain-veil calc(7s * var(--cb-speed, 1)) linear infinite;
+  }
+
+  html[data-backdrop='celadon-rain'] .cb-3 {
+    animation-delay: calc(-3.5s * var(--cb-speed, 1));
+  }
+
+  /* 08 极地清岚 — curved aurora arcs counter-gliding with gentle tilt */
+  html[data-backdrop='nordic-aurora'] .cb-1 {
+    inset: -32%;
+    background: radial-gradient(
+      ellipse 84% 36% at 62% 28%,
+      color-mix(in srgb, var(--backdrop-a, #2bbba6) 42%, transparent),
+      color-mix(in srgb, var(--backdrop-b, #3b93de) 24%, transparent) 48%,
+      transparent 76%
+    );
+    animation: cb-aurora-a calc(9.5s * var(--cb-speed, 1)) ease-in-out infinite alternate;
+  }
+
+  html[data-backdrop='nordic-aurora'] .cb-2 {
+    inset: -32%;
+    background: radial-gradient(
+      ellipse 80% 38% at 32% 72%,
+      color-mix(in srgb, var(--backdrop-b, #3b93de) 36%, transparent),
+      color-mix(in srgb, var(--backdrop-c, #b9dc65) 26%, transparent) 48%,
+      transparent 76%
+    );
+    animation: cb-aurora-b calc(12.5s * var(--cb-speed, 1)) ease-in-out infinite alternate;
+  }
+
+  html[data-backdrop='nordic-aurora'] .cb-3 {
+    inset: -14%;
+    background: radial-gradient(
+      ellipse 64% 40% at 18% 18%,
+      rgb(255 255 255 / 72%),
+      transparent 75%
+    );
+  }
+
+  /* 09 棱镜微掠 — ambient sky glow + dual staggered prism light beams */
+  html[data-backdrop='prism-sweep'] .cb-1 {
+    inset: -16%;
+    background:
+      radial-gradient(
+        ellipse 62% 48% at 18% 22%,
+        color-mix(in srgb, var(--backdrop-a, #5bb8f0) 34%, transparent),
+        transparent 74%
+      ),
+      radial-gradient(
+        ellipse 60% 48% at 84% 78%,
+        color-mix(in srgb, var(--backdrop-b, #5bd4c6) 30%, transparent),
+        transparent 74%
+      );
+  }
+
+  html[data-backdrop='prism-sweep'] .cb-2 {
+    inset: -38%;
+    background: linear-gradient(
+      115deg,
+      transparent 34%,
+      color-mix(in srgb, var(--backdrop-a, #5bb8f0) 34%, transparent) 44%,
+      rgb(255 255 255 / 78%) 50%,
+      color-mix(in srgb, var(--backdrop-c, #f2be91) 36%, transparent) 56%,
+      transparent 66%
+    );
+    filter: blur(22px);
+    animation: cb-prism-sweep calc(8s * var(--cb-speed, 1)) ease-in-out infinite alternate;
+  }
+
+  html[data-backdrop='prism-sweep'] .cb-3 {
+    inset: -38%;
+    background: linear-gradient(
+      122deg,
+      transparent 36%,
+      color-mix(in srgb, var(--backdrop-b, #5bd4c6) 28%, transparent) 48%,
+      rgb(255 255 255 / 58%) 54%,
+      transparent 66%
+    );
+    filter: blur(28px);
+    animation: cb-prism-sweep-rev calc(11.5s * var(--cb-speed, 1)) ease-in-out infinite alternate;
+  }
+
+  /* 10 柔云四象 — four corner mist clouds orbiting wide asynchronous loops */
+  html[data-backdrop='mesh-float'] .cb-1 {
+    inset: -28%;
+    background: radial-gradient(
+      circle at 22% 24%,
+      color-mix(in srgb, var(--backdrop-a, #4fa8e0) 42%, transparent),
+      transparent 52%
+    );
+    animation: cb-quad-1 calc(8.5s * var(--cb-speed, 1)) ease-in-out infinite alternate;
+  }
+
+  html[data-backdrop='mesh-float'] .cb-2 {
+    inset: -28%;
+    background: radial-gradient(
+      circle at 78% 26%,
+      color-mix(in srgb, var(--backdrop-b, #6dc9a4) 40%, transparent),
+      transparent 52%
+    );
+    animation: cb-quad-2 calc(10.5s * var(--cb-speed, 1)) ease-in-out infinite alternate;
+  }
+
+  html[data-backdrop='mesh-float'] .cb-3 {
+    inset: -28%;
+    background: radial-gradient(
+      circle at 76% 78%,
+      color-mix(in srgb, var(--backdrop-c, #edbe82) 42%, transparent),
+      transparent 54%
+    );
+    animation: cb-quad-3 calc(12.5s * var(--cb-speed, 1)) ease-in-out infinite alternate;
+  }
+
+  html[data-backdrop='mesh-float'] .cb-4 {
+    inset: -28%;
+    background: radial-gradient(
+      circle at 24% 76%,
+      rgb(255 255 255 / 80%),
+      transparent 56%
+    );
+    animation: cb-quad-4 calc(14.5s * var(--cb-speed, 1)) ease-in-out infinite alternate;
+  }
+
+  /* Backdrop & color adjuster mounted inside the right drawer */
+  .site-settings-body {
+    display: grid;
+    gap: 12px;
+    padding-top: 10px;
+    margin-top: 6px;
+    border-top: 1px solid var(--glass-outer-ring);
+  }
+
+  .site-settings-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 14px;
+  }
+
+  .site-settings-head h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .site-settings-head-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .site-settings-head-actions button {
+    min-height: 44px;
+    padding: 6px 14px;
+    border: 1px solid var(--glass-button-border);
+    border-radius: 999px;
+    background-color: var(--glass-button);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .site-settings-head-actions button[aria-pressed='true'] {
+    background-color: var(--pine-light);
+    border-color: var(--ink);
+    box-shadow: inset 0 0 0 0.5px var(--ink);
+  }
+
+  .site-settings-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .site-settings-option {
+    display: grid;
+    gap: 5px;
+    align-content: start;
+    min-height: 44px;
+    padding: 8px 10px;
+    border: 1px solid var(--glass-button-border);
+    border-radius: 12px;
+    background-color: var(--glass-button);
+    color: var(--ink);
+    text-align: start;
+  }
+
+  .site-settings-option:is(:hover, :focus-visible) {
+    background-color: var(--glass-button-hover);
+    border-color: var(--glass-button-hover-border);
+  }
+
+  .site-settings-option[aria-pressed='true'] {
+    background-color: var(--glass-selection);
+    border-color: var(--ink);
+    box-shadow:
+      inset 0 0 0 1px var(--ink),
+      var(--glass-button-shadow);
+  }
+
+  .site-settings-swatch {
+    display: block;
+    width: 100%;
+    height: 22px;
+    border-radius: 7px;
+    border: 1px solid var(--glass-outer-ring);
+  }
+
+  .site-settings-name {
+    display: block;
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 1.25;
+  }
+
+  .site-settings-cue {
+    display: block;
+    color: var(--glass-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+
+  .site-settings-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 18px;
+    padding-top: 12px;
+    border-top: 1px solid var(--glass-outer-ring);
+  }
+
+  .site-settings-bases,
+  .site-settings-pickers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+
+  .site-settings-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--glass-secondary);
+    margin-inline-end: 2px;
+  }
+
+  .site-settings-chip {
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 50%;
+    background: transparent;
+  }
+
+  .site-settings-chip::before {
+    content: '';
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background-color: var(--chip-color, #e8eff6);
+    border: 1px solid rgb(28 56 84 / 24%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 70%);
+  }
+
+  .site-settings-chip:is(:hover, :focus-visible) {
+    background-color: var(--glass-button);
+  }
+
+  .site-settings-chip[aria-pressed='true']::before {
+    box-shadow:
+      0 0 0 2px var(--surface),
+      0 0 0 4px var(--ink);
+  }
+
+  .site-settings-color {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 4px 10px 4px 8px;
+    border: 1px solid var(--glass-button-border);
+    border-radius: 999px;
+    background-color: var(--glass-button);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .site-settings-color input[type='color'] {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid rgb(28 56 84 / 22%);
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .site-settings-color input[type='color']::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+
+  .site-settings-color input[type='color']::-webkit-color-swatch {
+    border: 0;
+    border-radius: 50%;
+  }
+
+  .site-settings-hex {
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--glass-secondary);
+  }
+
+  @media (max-width: 600px) {
+    .site-settings-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .site-settings-controls {
+      align-items: stretch;
+    }
+
+    .site-settings-pickers {
+      gap: 6px;
+    }
+  }
+
+  html[data-theme='dark'][data-backdrop='default'] body {
+    background-color: var(--canvas-bg);
+    background-image:
+      radial-gradient(
+        ellipse 80% 42% at 92% 14rem,
+        color-mix(in srgb, var(--backdrop-a, #00a3d9) 18%, transparent),
+        transparent 72%
+      ),
+      radial-gradient(
+        ellipse 90% 48% at 6% 58rem,
+        color-mix(in srgb, var(--backdrop-b, #0b3d91) 18%, transparent),
+        transparent 74%
+      ),
+      linear-gradient(155deg, #161a21 0%, #121418 55%, #0f1116 100%);
+  }
+
+  html[data-theme='dark'][data-backdrop]:not([data-backdrop='default']) body {
+    background-color: var(--canvas-bg);
+    background-image: none;
+  }
+
+  html[data-theme='dark'][data-backdrop]:not([data-backdrop='default']) .canvas-backdrop {
+    background: linear-gradient(145deg, #171c24 0%, #121418 55%, #0e1015 100%);
+  }
+
+  html[data-theme='dark'] .canvas-backdrop .cb-layer {
+    opacity: 0.24;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas-backdrop .cb-layer {
+    animation: none !important;
+  }
+}
+
+html[data-backdrop-motion='static'] .canvas-backdrop .cb-layer {
+  animation: none !important;
+}
+
+@media print {
+  .canvas-backdrop,
+  .site-settings-open,
+  .site-settings-dialog {
+    display: none !important;
+  }
+}
+
+@keyframes cb-orbit-a {
+  0% {
+    transform: translate3d(-14%, -8%, 0) scale(0.96);
+  }
+  33% {
+    transform: translate3d(14%, -4%, 0) scale(1.08);
+  }
+  66% {
+    transform: translate3d(6%, 14%, 0) scale(1.02);
+  }
+  100% {
+    transform: translate3d(-14%, -8%, 0) scale(0.96);
+  }
+}
+
+@keyframes cb-orbit-b {
+  0% {
+    transform: translate3d(12%, 10%, 0) scale(1.02);
+  }
+  33% {
+    transform: translate3d(-14%, 6%, 0) scale(0.95);
+  }
+  66% {
+    transform: translate3d(-6%, -12%, 0) scale(1.1);
+  }
+  100% {
+    transform: translate3d(12%, 10%, 0) scale(1.02);
+  }
+}
+
+@keyframes cb-breathe-soft {
+  from {
+    transform: scale(0.94) translate3d(-6%, -3%, 0);
+    opacity: 0.78;
+  }
+  to {
+    transform: scale(1.12) translate3d(8%, 5%, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes cb-sway-x {
+  from {
+    transform: translate3d(-18%, -4%, 0) scaleX(1.05);
+  }
+  to {
+    transform: translate3d(18%, 5%, 0) scaleX(0.96);
+  }
+}
+
+@keyframes cb-sway-x-rev {
+  from {
+    transform: translate3d(16%, 4%, 0) skewX(4deg);
+  }
+  to {
+    transform: translate3d(-16%, -4%, 0) skewX(-4deg);
+  }
+}
+
+@keyframes cb-ribbon-a {
+  0% {
+    transform: translate3d(-24%, -5%, 0) skewX(-12deg);
+  }
+  100% {
+    transform: translate3d(24%, 6%, 0) skewX(10deg);
+  }
+}
+
+@keyframes cb-ribbon-b {
+  0% {
+    transform: translate3d(22%, 6%, 0) skewX(10deg);
+  }
+  100% {
+    transform: translate3d(-22%, -5%, 0) skewX(-10deg);
+  }
+}
+
+@keyframes cb-pulse-1 {
+  from {
+    transform: scale(0.82) translate3d(-8%, 6%, 0);
+    opacity: 0.72;
+  }
+  to {
+    transform: scale(1.2) translate3d(10%, -8%, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes cb-pulse-2 {
+  from {
+    transform: scale(1.18) translate3d(8%, -6%, 0);
+    opacity: 0.96;
+  }
+  to {
+    transform: scale(0.84) translate3d(-10%, 8%, 0);
+    opacity: 0.68;
+  }
+}
+
+@keyframes cb-pulse-3 {
+  from {
+    transform: scale(0.86) translate3d(-4%, -4%, 0);
+    opacity: 0.76;
+  }
+  to {
+    transform: scale(1.18) translate3d(5%, 5%, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes cb-orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes cb-caustic-a {
+  from {
+    transform: translate3d(-14%, -4%, 0) scaleX(0.86) scaleY(1.14);
+    opacity: 0.76;
+  }
+  to {
+    transform: translate3d(14%, 6%, 0) scaleX(1.18) scaleY(0.88);
+    opacity: 1;
+  }
+}
+
+@keyframes cb-caustic-b {
+  from {
+    transform: translate3d(12%, 4%, 0) scaleX(1.16) scaleY(0.9);
+    opacity: 0.96;
+  }
+  to {
+    transform: translate3d(-12%, -5%, 0) scaleX(0.86) scaleY(1.12);
+    opacity: 0.74;
+  }
+}
+
+@keyframes cb-caustic-c {
+  from {
+    transform: translate3d(-10%, 6%, 0) scale(0.9);
+  }
+  to {
+    transform: translate3d(12%, -5%, 0) scale(1.14);
+  }
+}
+
+@keyframes cb-rain-veil {
+  0% {
+    transform: translate3d(-2%, -28%, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.92;
+  }
+  80% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate3d(2%, 28%, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes cb-aurora-a {
+  0% {
+    transform: translate3d(-20%, -5%, 0) rotate(-8deg) scale(0.94);
+  }
+  100% {
+    transform: translate3d(20%, 6%, 0) rotate(8deg) scale(1.12);
+  }
+}
+
+@keyframes cb-aurora-b {
+  0% {
+    transform: translate3d(18%, 6%, 0) rotate(6deg) scale(1.1);
+  }
+  100% {
+    transform: translate3d(-18%, -5%, 0) rotate(-7deg) scale(0.94);
+  }
+}
+
+@keyframes cb-prism-sweep {
+  from {
+    transform: translate3d(-34%, -6%, 0) rotate(-5deg);
+    opacity: 0.68;
+  }
+  to {
+    transform: translate3d(34%, 6%, 0) rotate(5deg);
+    opacity: 1;
+  }
+}
+
+@keyframes cb-prism-sweep-rev {
+  from {
+    transform: translate3d(28%, 5%, 0) rotate(4deg);
+    opacity: 0.88;
+  }
+  to {
+    transform: translate3d(-28%, -5%, 0) rotate(-4deg);
+    opacity: 0.65;
+  }
+}
+
+@keyframes cb-quad-1 {
+  from {
+    transform: translate3d(-10%, -8%, 0) scale(0.88);
+  }
+  to {
+    transform: translate3d(18%, 14%, 0) scale(1.18);
+  }
+}
+
+@keyframes cb-quad-2 {
+  from {
+    transform: translate3d(12%, -10%, 0) scale(1.14);
+  }
+  to {
+    transform: translate3d(-18%, 14%, 0) scale(0.88);
+  }
+}
+
+@keyframes cb-quad-3 {
+  from {
+    transform: translate3d(10%, 12%, 0) scale(0.9);
+  }
+  to {
+    transform: translate3d(-18%, -12%, 0) scale(1.16);
+  }
+}
+
+@keyframes cb-quad-4 {
+  from {
+    transform: translate3d(-12%, 10%, 0) scale(1.12);
+  }
+  to {
+    transform: translate3d(16%, -12%, 0) scale(0.9);
+  }
+}

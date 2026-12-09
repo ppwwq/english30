@@ -1,4 +1,6 @@
 export const day = 86400000;
+export const accountPath = /^\/api\/(account|papers|learning|images|ink|books)(\/|$)/;
+export const privateHeaders = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
 export function need(condition, message, status = 400, extra = {}) {
   if (!condition) throw Object.assign(new Error(message), { status, ...extra });
 }
@@ -9,13 +11,14 @@ export async function sha(value) {
 const hex = (buffer) => [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, '0')).join('');
 const secret = () => hex(crypto.getRandomValues(new Uint8Array(24)));
 export function json(data, status = 200, headers = {}) {
-  return Response.json(data, {
-    status,
-    headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', ...headers },
-  });
+  return Response.json(data, { status, headers: { ...privateHeaders, ...headers } });
 }
 export async function readBytes(request, max) {
-  need(Number(request.headers.get('Content-Length') || 0) <= max, '这次保存的数据太大。', 413);
+  const headerLength = request.headers.get('Content-Length');
+  if (headerLength !== null) {
+    const parsedLength = Number(headerLength);
+    need(Number.isFinite(parsedLength) && parsedLength >= 0 && parsedLength <= max, '这次保存的数据太大。', 413);
+  }
   const reader = request.body?.getReader();
   const chunks = [];
   let length = 0;
@@ -41,11 +44,14 @@ export async function readBytes(request, max) {
 export async function body(request, max = 8 * 1024 * 1024) {
   need(request.headers.get('Content-Type')?.split(';')[0] === 'application/json', '需要 JSON 请求。', 415);
   const data = await readBytes(request, max);
+  let parsed;
   try {
-    return JSON.parse(new TextDecoder().decode(data));
+    parsed = JSON.parse(new TextDecoder().decode(data));
   } catch {
     need(false, '数据格式有误。');
   }
+  need(parsed && typeof parsed === 'object' && !Array.isArray(parsed), '数据格式有误。');
+  return parsed;
 }
 async function passwordHash(password, salt) {
   const enc = new TextEncoder();
@@ -69,6 +75,7 @@ export function accountAuth(db) {
     '; Path=/; HttpOnly; SameSite=Strict; Max-Age=' +
     age +
     (new URL(req.url).protocol === 'https:' ? '; Secure' : '');
+  const clearSessionCookie = (req) => cookie(req, '', 0);
   async function identify(req) {
     const token = req.headers.get('Cookie')?.match(/(?:^|;\s*)english30_session=([a-f0-9]{48})(?:;|$)/)?.[1];
     return (
@@ -167,5 +174,5 @@ export function accountAuth(db) {
       403,
     );
   }
-  return { identify, action, verifyPassword };
+  return { identify, action, verifyPassword, clearSessionCookie };
 }
