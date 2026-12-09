@@ -69,12 +69,27 @@ try {
   assert.equal(await p.locator('.session-savebar').isVisible(), false);
   for (const width of [390, 820, 1194]) {
     await p.setViewportSize({ width, height: 834 });
-    const gap = await p.locator('#home-back').evaluate((link) => {
+    const layout = await p.locator('#home-back').evaluate((link) => {
       const header = link.closest('header');
+      const brand = header.querySelector('.brand').getBoundingClientRect();
+      const theme = header.querySelector('#theme-toggle').getBoundingClientRect();
+      const settings = header.querySelector('#site-settings-open').getBoundingClientRect();
+      const home = link.getBoundingClientRect();
       const edge = header.getBoundingClientRect().right - parseFloat(getComputedStyle(header).paddingRight);
-      return edge - link.getBoundingClientRect().right;
+      const tops = [brand.top, home.top, theme.top, settings.top];
+      return {
+        edgeGap: edge - settings.right,
+        rowSpread: Math.max(...tops) - Math.min(...tops),
+      };
     });
-    assert.ok(Math.abs(gap) < 2, `clean account at ${width}px: Home link is ${gap}px from the header edge`);
+    assert.ok(
+      Math.abs(layout.edgeGap) < 2,
+      `clean account at ${width}px: header right control is ${layout.edgeGap}px from the header edge`,
+    );
+    assert.ok(
+      layout.rowSpread < 12,
+      `clean account at ${width}px: header controls wrapped (${layout.rowSpread}px vertical spread)`,
+    );
   }
   await p.locator('#home-back').click();
   const avatar = p.getByRole('link', { name: `我的答卷（${user}）`, exact: true });

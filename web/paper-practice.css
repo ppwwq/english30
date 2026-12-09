@@ -296,7 +296,10 @@ body[data-paper-answer='ink'] .question-actions #submission-note {
   background: var(--ink);
   color: var(--surface);
 }
-body[data-view='listening'][data-listening-mode='papers']:has(#change-paper[aria-expanded='false']) #practice-picker {
+body[data-view='listening'][data-listening-mode='papers'][data-listening-phase='review']:has(
+    #change-paper[aria-expanded='false']
+  )
+  #practice-picker {
   display: none;
 }
 body[data-view='listening'][data-listening-mode='papers'][data-listening-phase='review'] #change-paper {
@@ -1217,8 +1220,8 @@ body .transcript-panel.is-floating > #transcript {
   border: none;
   touch-action: none;
   cursor: nwse-resize;
-  background: linear-gradient(135deg, transparent 54%, var(--glass-caption, var(--surface)) 54%)
-    right bottom / 32px 32px no-repeat;
+  background: linear-gradient(135deg, transparent 54%, var(--glass-caption, var(--surface)) 54%) right
+    bottom / 32px 32px no-repeat;
 }
 .caption-resize::after {
   content: '';

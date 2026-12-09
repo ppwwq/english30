@@ -414,6 +414,18 @@ body[data-view='home'] .app-header {
   font-size: 14px;
   text-decoration: none;
 }
+@media (max-width: 520px) {
+  .app-header {
+    column-gap: 8px;
+  }
+  .brand {
+    gap: 8px;
+    font-size: 19px;
+  }
+  .home-back {
+    gap: 5px;
+  }
+}
 .session-savebar {
   display: flex;
   align-items: center;
@@ -928,9 +940,16 @@ body[data-view='library'][data-view-styles-pending] .library-navigation {
 }
 
 /* Use non-inherited opacity rather than visibility:hidden so WebKit never leaves mounted child sections hidden. */
-body[data-view-styles-pending] :is(
-  #listening-panel, #paper-host, #reading-host, #reading-paper-host, #training-host, #account-host, .player
-) {
+body[data-view-styles-pending]
+  :is(
+    #listening-panel,
+    #paper-host,
+    #reading-host,
+    #reading-paper-host,
+    #training-host,
+    #account-host,
+    .player
+  ) {
   opacity: 0;
   pointer-events: none;
 }
