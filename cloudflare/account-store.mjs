@@ -35,7 +35,15 @@ export async function bytesToRead(object) {
   return object.arrayBuffer();
 }
 
-export function createAccountStore(db, bucket, assets) {
+export const DEFAULT_MAX_ACCOUNT_BYTES = 2 * 1024 * 1024 * 1024;
+export const DEFAULT_MAX_GLOBAL_BYTES = 8 * 1024 * 1024 * 1024;
+
+export function createAccountStore(
+  db,
+  bucket,
+  assets,
+  { maxAccountBytes = DEFAULT_MAX_ACCOUNT_BYTES, maxGlobalBytes = DEFAULT_MAX_GLOBAL_BYTES } = {},
+) {
   const { one, all, run, transaction } = db;
   for (const sql of ACCOUNT_SCHEMA) run(sql);
 
@@ -92,33 +100,44 @@ export function createAccountStore(db, bucket, assets) {
     return new Response(file.body, { headers: { ...privateHeaders, 'Content-Type': type } });
   }
 
+  const touch = (path) => run('UPDATE objects SET created=? WHERE path=?', Date.now(), path);
+  const globalUsed = () => one('SELECT COALESCE(SUM(bytes),0) AS n FROM objects').n;
+  const hasGlobalCapacity = (extraBytes = 0) => globalUsed() + extraBytes <= maxGlobalBytes;
+
   async function put(owner, data, hash, size = {}, replaces) {
     const path = privatePath(owner, hash);
-    if (!one('SELECT path FROM objects WHERE path=?', path)) {
-      const used = one('SELECT COALESCE(SUM(bytes),0) AS n FROM objects WHERE owner=?', owner).n;
-      const reclaimed = replaces
-        ? one(
-            `SELECT bytes FROM objects WHERE path=? AND NOT EXISTS (
-        SELECT 1 FROM refs WHERE path=objects.path AND paper<>'learning')`,
-            privatePath(owner, replaces),
-          )?.bytes || 0
-        : 0;
-      need(
-        used - reclaimed + data.byteLength <= 256 * 1024 * 1024,
-        '账号文件空间已满，请清理不需要的答卷。',
-        413,
-      );
-      await bucket.put(path, data);
-      run(
-        'INSERT OR IGNORE INTO objects VALUES (?,?,?,?,?,?)',
-        path,
-        owner,
-        data.byteLength,
-        Date.now(),
-        size.width || 0,
-        size.height || 0,
-      );
+    if (one('SELECT path FROM objects WHERE path=?', path)) {
+      touch(path);
+      return hash;
     }
+    const used = one('SELECT COALESCE(SUM(bytes),0) AS n FROM objects WHERE owner=?', owner).n;
+    const reclaimed = replaces
+      ? one(
+          `SELECT bytes FROM objects WHERE path=? AND NOT EXISTS (
+      SELECT 1 FROM refs WHERE path=objects.path AND paper<>'learning')`,
+          privatePath(owner, replaces),
+        )?.bytes || 0
+      : 0;
+    need(
+      globalUsed() - reclaimed + data.byteLength <= maxGlobalBytes,
+      '账号存储总容量已满，请稍后再试。',
+      507,
+    );
+    need(
+      used - reclaimed + data.byteLength <= maxAccountBytes,
+      '账号文件空间已满，请清理不需要的答卷。',
+      413,
+    );
+    await bucket.put(path, data);
+    run(
+      'INSERT OR IGNORE INTO objects VALUES (?,?,?,?,?,?)',
+      path,
+      owner,
+      data.byteLength,
+      Date.now(),
+      size.width || 0,
+      size.height || 0,
+    );
     return hash;
   }
 
@@ -157,27 +176,10 @@ export function createAccountStore(db, bucket, assets) {
       now - day,
       limit,
     );
-    if (garbage.length) {
-      transaction(() => {
-        for (const item of garbage) run('DELETE FROM objects WHERE path=?', item.path);
-      });
-      try {
-        await bucket.delete(garbage.map((item) => item.path));
-      } catch (error) {
-        transaction(() => {
-          for (const item of garbage)
-            run(
-              'INSERT OR IGNORE INTO objects VALUES (?,?,?,?,?,?)',
-              item.path,
-              item.owner,
-              item.bytes,
-              item.created,
-              item.width,
-              item.height,
-            );
-        });
-        throw error;
-      }
+    for (const item of garbage) {
+      // Delete each blob before its index row so partial failures never leave phantom HEAD 200 hits.
+      await bucket.delete(item.path);
+      run('DELETE FROM objects WHERE path=?', item.path);
     }
     const unused = all(
       "SELECT hash FROM masters WHERE NOT EXISTS (SELECT 1 FROM refs WHERE path='originals/'||hash) AND NOT EXISTS (SELECT 1 FROM objects WHERE owner='@freeze' AND path='pin/'||hash AND created>?) LIMIT ?",
@@ -205,6 +207,8 @@ export function createAccountStore(db, bucket, assets) {
     serveFile,
     put,
     putJson,
+    touch,
+    hasGlobalCapacity,
     addRef,
     retireUnreferenced,
     replaceLearning,

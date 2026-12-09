@@ -55,7 +55,7 @@ async function handleAudioRequest(request, env, path) {
   }
   headers.set('Content-Range', `bytes ${start}-${end}/${size}`);
   headers.set('Content-Length', String(end - start + 1));
-  return new Response(bytes.slice(start, end + 1), { status: 206, headers });
+  return new Response(new Uint8Array(bytes).subarray(start, end + 1), { status: 206, headers });
 }
 
 export default {

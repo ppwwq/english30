@@ -38,8 +38,13 @@ export async function createLocalAccounts(root, directory) {
       const file = filename(key),
         temp = file + '.' + crypto.randomUUID() + '.tmp';
       await mkdir(path.dirname(file), { recursive: true });
-      await writeFile(temp, new Uint8Array(bytes));
-      await rename(temp, file);
+      try {
+        await writeFile(temp, new Uint8Array(bytes));
+        await rename(temp, file);
+      } catch (error) {
+        await unlink(temp).catch(() => {});
+        throw error;
+      }
     },
     async get(key) {
       const file = filename(key);

@@ -4,10 +4,11 @@ const pdfText = (value) => String(value).replace(/[\\()]/g, '\\$&');
 const byteLength = (text) => encoder.encode(text).length;
 
 // All page images are full-size RGB JPEGs. Embed their original bytes in the PDF.
-export async function paperPdf(pages, readImage) {
+export async function paperPdf(pages, readImage, { maxBytes = 48 * 1024 * 1024 } = {}) {
   const chunks = [],
     offsets = [0];
-  let length = 0;
+  let length = 0,
+    sourceBytes = 0;
   function append(value) {
     const bytes = typeof value === 'string' ? encoder.encode(value) : value;
     chunks.push(bytes);
@@ -50,6 +51,9 @@ export async function paperPdf(pages, readImage) {
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /PageImage ${id + 1} 0 R >> >> /Contents ${id + 2} 0 R >>\nendobj\n`,
     );
     const data = new Uint8Array(await readImage(p));
+    sourceBytes += data.length;
+    if (sourceBytes > maxBytes)
+      throw Object.assign(new Error('答卷图片总大小超出 PDF 导出上限。'), { status: 413 });
     start(id + 1);
     append(
       `<< /Type /XObject /Subtype /Image /Width ${p.width} /Height ${p.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${data.length} >>\nstream\n`,

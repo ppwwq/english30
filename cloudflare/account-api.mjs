@@ -18,9 +18,9 @@ const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 const digest = /^[a-f0-9]{64}$/;
 const positiveInt = /^[1-9]\d*$/;
 
-export function createAccountApi(db, bucket, assets) {
+export function createAccountApi(db, bucket, assets, options = {}) {
   const { one, all, run, transaction } = db;
-  const store = createAccountStore(db, bucket, assets);
+  const store = createAccountStore(db, bucket, assets, options);
   const auth = accountAuth(db);
 
   async function freeze(input) {
@@ -59,8 +59,8 @@ export function createAccountApi(db, bucket, assets) {
     return json({ ok: true, missing });
   }
 
-  async function unpackRecord(owner, record) {
-    need(Array.isArray(record?.attempts), '听力作答格式无效。');
+  async function unpackRecord(owner, record, budget = { bytes: 0 }) {
+    need(Array.isArray(record?.attempts) && record.attempts.length <= 64, '听力作答格式无效。');
     for (const a of record.attempts) {
       for (const field of ['ink', 'reviewInk']) {
         const refs = a[field + 'Files'];
@@ -69,6 +69,10 @@ export function createAccountApi(db, bucket, assets) {
         a[field] = {};
         for (const [key, h] of Object.entries(refs)) {
           need(/^[\w-]+:[1-9]\d*$/.test(key) && digest.test(h), '笔迹页引用无效。');
+          const meta = one('SELECT bytes,width FROM objects WHERE path=?', privatePath(owner, h));
+          need(meta && meta.width === 0, '笔迹页引用无效。');
+          budget.bytes += meta.bytes;
+          need(budget.bytes <= 16 * 1024 * 1024, '笔迹数据超出单次保存限制。');
           const data = await store.loadJson(owner, h);
           need(Array.isArray(data[key]), '笔迹与页表不符。');
           a[field][key] = data[key];
@@ -101,6 +105,7 @@ export function createAccountApi(db, bucket, assets) {
     const done = store.receipt(owner, 'paper', saveId);
     if (done) return done;
     const old = store.head(owner, id);
+    need(!old || !input.fork, '答卷来源无效。');
     const conflict = () =>
       need((store.head(owner, id)?.v || 0) === base, '另一台设备已保存新版。', 409, {
         code: 'VERSION_CONFLICT',
@@ -266,37 +271,51 @@ export function createAccountApi(db, bucket, assets) {
     };
     const hash = await store.putJson(owner, manifest);
     const result = { id, version: v, pages: pages.length, savedAt };
-    return transaction(() => {
-      store.requireLivePaper(owner, id);
-      if (input.fork) store.requireLivePaper(owner, input.fork.id);
-      const replay = store.receipt(owner, 'paper', saveId);
-      if (replay) return replay;
-      conflict();
-      store.requireLiveAccount(owner);
-      run('INSERT INTO versions VALUES (?,?,?,?,?,?)', owner, id, v, savedAt, JSON.stringify(summary), hash);
-      for (const p of pages)
-        if (p.master) {
-          if (p.missing)
-            need(
-              one('SELECT hash FROM missing_masters WHERE hash=?', p.master),
-              '题册原图尚未核实，请重试。',
-              409,
-            );
-          else store.addRef(owner, id, v, masterPath(p.master));
-        }
-      for (const r of Object.values(records))
+    let committed = false;
+    try {
+      return transaction(() => {
+        store.requireLivePaper(owner, id);
+        if (input.fork) store.requireLivePaper(owner, input.fork.id);
+        const replay = store.receipt(owner, 'paper', saveId);
+        if (replay) return replay;
+        conflict();
+        store.requireLiveAccount(owner);
         run(
-          'INSERT OR IGNORE INTO members VALUES (?,?,?,?)',
+          'INSERT INTO versions VALUES (?,?,?,?,?,?)',
           owner,
           id,
-          reading ? r.taskId : r.lessonId,
-          reading ? r.id : r.savedAt,
+          v,
+          savedAt,
+          JSON.stringify(summary),
+          hash,
         );
-      for (const h of new Set([hash, ...inkFiles, ...Object.values(pictures), ...added.map((p) => p.hash)]))
-        store.addRef(owner, id, v, privatePath(owner, h));
-      store.acknowledge(owner, 'paper', saveId, result);
-      return result;
-    });
+        for (const p of pages)
+          if (p.master) {
+            if (p.missing)
+              need(
+                one('SELECT hash FROM missing_masters WHERE hash=?', p.master),
+                '题册原图尚未核实，请重试。',
+                409,
+              );
+            else store.addRef(owner, id, v, masterPath(p.master));
+          }
+        for (const r of Object.values(records))
+          run(
+            'INSERT OR IGNORE INTO members VALUES (?,?,?,?)',
+            owner,
+            id,
+            reading ? r.taskId : r.lessonId,
+            reading ? r.id : r.savedAt,
+          );
+        for (const h of new Set([hash, ...inkFiles, ...Object.values(pictures), ...added.map((p) => p.hash)]))
+          store.addRef(owner, id, v, privatePath(owner, h));
+        store.acknowledge(owner, 'paper', saveId, result);
+        committed = true;
+        return result;
+      });
+    } finally {
+      if (!committed) store.retireUnreferenced(privatePath(owner, hash));
+    }
   }
 
   async function learning(owner, input) {
@@ -378,8 +397,9 @@ export function createAccountApi(db, bucket, assets) {
           records: input.delta.sets.records.filter((r) => !omittedRead.has(r)),
         },
       };
+      const unpackBudget = { bytes: 0 };
       for (const group of [delta.sets, delta.removed])
-        for (const record of group.listening) await unpackRecord(owner, record);
+        for (const record of group.listening) await unpackRecord(owner, record, unpackBudget);
       const next = applyLearningDelta(previous, delta);
       const hash = await store.putJson(owner, next, old);
       const readback = await bytesToRead(await bucket.get(privatePath(owner, hash)));
@@ -427,52 +447,58 @@ export function createAccountApi(db, bucket, assets) {
         nextHash = await store.putJson(owner, backup, previousHash);
       }
     }
-    transaction(() => {
-      if (paper) {
-        if (store.deleted(owner, paper)) return;
-        store.requireLiveAccount(owner);
-        need(
-          store.learningHash(owner) === previousHash &&
-            JSON.stringify(exclusiveMembers()) === JSON.stringify(exclusive),
-          '另一台设备正在保存，请重试删除。',
-          409,
-        );
-        if (nextHash) store.replaceLearning(owner, previousHash, nextHash, backup);
-        run('INSERT INTO deleted_papers VALUES (?,?)', owner, paper);
-        for (const row of exclusive)
-          run('INSERT OR IGNORE INTO deleted_members VALUES (?,?,?)', owner, row.lesson, row.stamp);
-        run('DELETE FROM members WHERE owner=? AND paper=?', owner, paper);
-        run('DELETE FROM versions WHERE owner=? AND paper=?', owner, paper);
-        run(
-          `UPDATE objects SET created=0 WHERE owner=? AND EXISTS (
+    let committed = false;
+    try {
+      transaction(() => {
+        if (paper) {
+          if (store.deleted(owner, paper)) return;
+          store.requireLiveAccount(owner);
+          need(
+            store.learningHash(owner) === previousHash &&
+              JSON.stringify(exclusiveMembers()) === JSON.stringify(exclusive),
+            '另一台设备正在保存，请重试删除。',
+            409,
+          );
+          if (nextHash) store.replaceLearning(owner, previousHash, nextHash, backup);
+          run('INSERT INTO deleted_papers VALUES (?,?)', owner, paper);
+          for (const row of exclusive)
+            run('INSERT OR IGNORE INTO deleted_members VALUES (?,?,?)', owner, row.lesson, row.stamp);
+          run('DELETE FROM members WHERE owner=? AND paper=?', owner, paper);
+          run('DELETE FROM versions WHERE owner=? AND paper=?', owner, paper);
+          run(
+            `UPDATE objects SET created=0 WHERE owner=? AND EXISTS (
           SELECT 1 FROM refs WHERE refs.path=objects.path AND paper=?) AND NOT EXISTS (
           SELECT 1 FROM refs WHERE refs.path=objects.path AND paper<>?)`,
-          owner,
-          paper,
-          paper,
-        );
-        run('DELETE FROM refs WHERE owner=? AND paper=?', owner, paper);
-        run(
-          "DELETE FROM receipts WHERE owner=? AND kind='paper' AND json_extract(result,'$.id')=?",
-          owner,
-          paper,
-        );
-      } else {
-        for (const table of [
-          'versions',
-          'refs',
-          'learning',
-          'receipts',
-          'sessions',
-          'members',
-          'deleted_papers',
-          'deleted_members',
-        ])
-          run('DELETE FROM ' + table + ' WHERE owner=?', owner);
-        run('DELETE FROM users WHERE id=?', owner);
-        run('UPDATE objects SET created=0 WHERE owner=?', owner);
-      }
-    });
+            owner,
+            paper,
+            paper,
+          );
+          run('DELETE FROM refs WHERE owner=? AND paper=?', owner, paper);
+          run(
+            "DELETE FROM receipts WHERE owner=? AND kind='paper' AND json_extract(result,'$.id')=?",
+            owner,
+            paper,
+          );
+        } else {
+          for (const table of [
+            'versions',
+            'refs',
+            'learning',
+            'receipts',
+            'sessions',
+            'members',
+            'deleted_papers',
+            'deleted_members',
+          ])
+            run('DELETE FROM ' + table + ' WHERE owner=?', owner);
+          run('DELETE FROM users WHERE id=?', owner);
+          run('UPDATE objects SET created=0 WHERE owner=?', owner);
+        }
+        committed = true;
+      });
+    } finally {
+      if (!committed && nextHash) store.retireUnreferenced(privatePath(owner, nextHash));
+    }
     store.requestMaintenance();
   }
 
@@ -489,11 +515,14 @@ export function createAccountApi(db, bucket, assets) {
       );
       return store.serveFile(path, 'application/json', '暂时无法读取笔迹。');
     }
-    if (req.method === 'HEAD')
+    if (req.method === 'HEAD') {
+      const exists = !!one('SELECT path FROM objects WHERE path=?', path);
+      if (exists) store.touch(path);
       return new Response(null, {
-        status: one('SELECT path FROM objects WHERE path=?', path) ? 200 : 404,
+        status: exists ? 200 : 404,
         headers: privateHeaders,
       });
+    }
     if (req.method === 'PUT') {
       const bytes = await readBytes(req, 12 * 1024 * 1024);
       let size = {};
@@ -617,9 +646,21 @@ export function createAccountApi(db, bucket, assets) {
       );
     }
     const user = await auth.identify(req);
-    if (parts.length === 2 && route === 'account' && id === 'logout' && user && req.headers.has('X-English30-Owner'))
+    if (
+      parts.length === 2 &&
+      route === 'account' &&
+      id === 'logout' &&
+      user &&
+      req.headers.has('X-English30-Owner')
+    )
       need(req.headers.get('X-English30-Owner') === user.id, '当前账号已切换，请刷新。', 409);
-    if (parts.length === 2 && route === 'account' && ['me', 'login', 'logout', 'register', 'recover'].includes(id)) {
+    if (
+      parts.length === 2 &&
+      route === 'account' &&
+      ['me', 'login', 'logout', 'register', 'recover'].includes(id)
+    ) {
+      if (id === 'register' && method === 'POST')
+        need(store.hasGlobalCapacity(1), '账号存储总容量已满，暂不支持新注册。', 507);
       return (await auth.action(req, id, user)) || json({ error: '请求方式有误。' }, 405);
     }
     need(user, '请先登录账号。', 401);
@@ -676,7 +717,7 @@ export function createAccountApi(db, bucket, assets) {
 
   return {
     async fetch(req) {
-      if (maintenance) await maintenance;
+      if (maintenance) await maintenance.catch(() => {});
       active++;
       try {
         return await handle(req);

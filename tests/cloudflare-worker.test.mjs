@@ -91,3 +91,10 @@ test('duration verification returns the actual clip digest and size without down
   assert.equal(await response.text(), '');
   assert.equal((await call(path, { method: 'HEAD' })).headers.has('X-English30-Audio-SHA256'), false);
 });
+
+test('2.4 audio Range response uses zero-copy subarray instead of ArrayBuffer.slice', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../cloudflare/worker.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /bytes\.slice\(/);
+  assert.match(source, /subarray\(/);
+});
