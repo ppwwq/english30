@@ -35,7 +35,14 @@ export async function mountPapers({ host, bridge, catalogue }) {
     follow = true,
     currentSentence = null,
     currentWord = null,
-    selectedWord = null;
+    selectedWord = null,
+    renderedSentences = [],
+    sentenceNodes = new Map(),
+    wordNodes = new Map(),
+    evidenceNodes = new Map(),
+    activeEvidenceIds = new Set();
+  const prefetchedPages = new Set();
+  let upcomingPageSrc = '';
   let marks = new Map(studyStore.getState().paperMarks.map((m) => [m.key, m]));
   const exposedSentences = new Set();
   let paperStudy;
@@ -333,12 +340,18 @@ export async function mountPapers({ host, bridge, catalogue }) {
     selectedWord = null;
     currentSentence = null;
     currentWord = null;
+    renderedSentences = [];
+    sentenceNodes = new Map();
+    wordNodes = new Map();
+    evidenceNodes = new Map();
+    activeEvidenceIds = new Set();
     if (!visible) {
       $('paper-transcript').replaceChildren();
       $('paper-evidence-list').replaceChildren();
       return;
     }
     const sentences = visibleSentences();
+    renderedSentences = sentences;
     for (const s of sentences) exposedSentences.add(`${session.id}:${s.id}`);
     paperStudy?.expose();
     bridge.exposePaper?.({
@@ -377,6 +390,12 @@ export async function mountPapers({ host, bridge, catalogue }) {
           )
           .join('') ||
       '<p class="paper-fine">该 Task 暂无已核实到小题的证据片段；可点原句重听并对照原稿。</p>';
+    for (const node of $('paper-transcript').querySelectorAll('[data-sentence]'))
+      sentenceNodes.set(node.dataset.sentence, node);
+    for (const node of $('paper-transcript').querySelectorAll('[data-word]'))
+      wordNodes.set(node.dataset.word, node);
+    for (const node of $('paper-evidence-list').querySelectorAll('[data-evidence]'))
+      evidenceNodes.set(node.dataset.evidence, node);
     highlight(player.time, true);
   }
   $('paper-transcript').onclick = (event) => {
@@ -508,17 +527,22 @@ export async function mountPapers({ host, bridge, catalogue }) {
   };
   function highlight(time, force = false) {
     if (!review || !session) return;
-    const activeEvidence = new Set(
-      (session.evidence || []).filter((e) => time >= e.start && time < e.end).map((e) => e.id),
-    );
-    for (const node of host.querySelectorAll('[data-evidence]'))
-      node.classList.toggle('is-current', activeEvidence.has(node.dataset.evidence));
-    const sentence = visibleSentences().find((s) => time >= s.start && time < s.end);
+    const nextEvidence = new Set();
+    for (const e of session.evidence || []) {
+      if (time >= e.start && time < e.end && evidenceNodes.has(e.id)) nextEvidence.add(e.id);
+    }
+    for (const id of activeEvidenceIds) {
+      if (!nextEvidence.has(id)) evidenceNodes.get(id)?.classList.remove('is-current');
+    }
+    for (const id of nextEvidence) {
+      if (force || !activeEvidenceIds.has(id)) evidenceNodes.get(id)?.classList.add('is-current');
+    }
+    activeEvidenceIds = nextEvidence;
+    const sentence = renderedSentences.find((s) => time >= s.start && time < s.end);
     const word = sentence?.words.find((w) => w.start !== null && time >= w.start && time < w.end);
     if (force || sentence?.id !== currentSentence) {
-      for (const node of host.querySelectorAll('.paper-sentence.is-current'))
-        node.classList.remove('is-current');
-      const node = sentence && host.querySelector(`[data-sentence="${sentence.id}"]`);
+      sentenceNodes.get(currentSentence)?.classList.remove('is-current');
+      const node = sentence && sentenceNodes.get(sentence.id);
       node?.classList.add('is-current');
       if (node && follow) {
         const panel = $('paper-transcript');
@@ -530,8 +554,8 @@ export async function mountPapers({ host, bridge, catalogue }) {
       currentSentence = sentence?.id;
     }
     if (force || word?.id !== currentWord) {
-      for (const node of host.querySelectorAll('.paper-word.is-playing')) node.classList.remove('is-playing');
-      if (word) host.querySelector(`[data-word="${word.id}"]`)?.classList.add('is-playing');
+      wordNodes.get(currentWord)?.classList.remove('is-playing');
+      if (word) wordNodes.get(word.id)?.classList.add('is-playing');
       currentWord = word?.id;
     }
   }
@@ -748,7 +772,11 @@ export async function mountPapers({ host, bridge, catalogue }) {
       $('paper-image').src = next.pages[pageNumber - 1].src;
       $('paper-image').alt = `${next.name}，PDF 第 ${pageNumber} 页`;
       $('paper-source').value = next.id;
-    } else $('paper-image').removeAttribute('src');
+      upcomingPageSrc = next.pages[pageNumber]?.src || '';
+    } else {
+      upcomingPageSrc = '';
+      $('paper-image').removeAttribute('src');
+    }
     $('paper-image-wrap').scrollTop = 0;
     sizeImage();
   }
@@ -836,7 +864,14 @@ export async function mountPapers({ host, bridge, catalogue }) {
       `${$('paper-audio-panel').getBoundingClientRect().height}px`,
     );
   }).observe($('paper-audio-panel'));
-  $('paper-image').onload = sizeImage;
+  $('paper-image').onload = () => {
+    sizeImage();
+    if (!upcomingPageSrc || prefetchedPages.has(upcomingPageSrc)) return;
+    prefetchedPages.add(upcomingPageSrc);
+    const preload = new Image();
+    preload.decoding = 'async';
+    preload.src = upcomingPageSrc;
+  };
   $('paper-image').onerror = () => {
     $('paper-image-error').hidden = false;
   };

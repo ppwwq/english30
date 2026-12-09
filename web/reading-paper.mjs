@@ -19,6 +19,7 @@ const titles = { text: '阅读原文', question: '题答卷', mixed: '阅读原�
 const taskKey = (paper, part) => `reading-paper:${paper.year}-${paper.variant}:${part.id}`;
 const readingErrors = ['定位不到依据', '理解有误', '答案不完整', '用词或拼写', '其他'];
 const pageTextCache = new Map();
+const prefetchedScans = new Set();
 
 function loadPageText(sourceId) {
   if (!pageTextCache.has(sourceId)) {
@@ -102,6 +103,19 @@ function createDocument(kind) {
     heading.append(textToggle);
   }
   select.onchange = () => turn(Number(select.value));
+  let upcomingHref = '';
+  img.addEventListener('load', () => {
+    if (!upcomingHref || prefetchedScans.has(upcomingHref)) return;
+    const href = upcomingHref;
+    prefetchedScans.add(href);
+    const run = () => {
+      const preload = new Image();
+      preload.decoding = 'async';
+      preload.src = href;
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 500 });
+    else setTimeout(run, 80);
+  });
   img.onerror = () => {
     error.textContent = '这页未能载入。';
     error.append(
@@ -178,6 +192,8 @@ function createDocument(kind) {
       stage.style.aspectRatio = '';
       img.removeAttribute('style');
     }
+    const nextPage = pages[index + 1];
+    upcomingHref = nextPage ? new URL(nextPage.src, import.meta.url).href : '';
     img.src = new URL(page.src, import.meta.url).href;
     scanPosition = [0, 0];
     wrap.scrollTo(0, 0);

@@ -668,6 +668,11 @@ export function mountAccountView(root, controller) {
             return;
           }
           const img = node('img');
+          img.decoding = 'async';
+          if (page.width && page.height) {
+            img.width = page.width;
+            img.height = page.height;
+          }
           img.alt = paper.title + ' · ' + (page.label || '第 ' + n + ' 页');
           const caption = node('figcaption', '', '正在载入整页图…');
           img.addEventListener('error', () => {

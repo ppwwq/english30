@@ -15,7 +15,16 @@ function bindResizeGrip(grip, { value, minimum, maximum, set, direction = 1 }) {
     set(limit(next));
     update();
   };
-  let drag;
+  let drag,
+    frame = 0,
+    pendingValue = null;
+  const flush = () => {
+    frame = 0;
+    if (pendingValue === null) return;
+    const next = pendingValue;
+    pendingValue = null;
+    resize(next);
+  };
   grip.addEventListener('pointerdown', (event) => {
     if (!event.isPrimary || event.button !== 0) return;
     event.preventDefault();
@@ -24,9 +33,15 @@ function bindResizeGrip(grip, { value, minimum, maximum, set, direction = 1 }) {
     drag = { pointer: event.pointerId, y: event.clientY, value: value() };
   });
   grip.addEventListener('pointermove', (event) => {
-    if (drag?.pointer === event.pointerId) resize(drag.value + direction * (event.clientY - drag.y));
+    if (drag?.pointer !== event.pointerId) return;
+    pendingValue = drag.value + direction * (event.clientY - drag.y);
+    if (!frame) frame = requestAnimationFrame(flush);
   });
   grip.addEventListener('lostpointercapture', () => {
+    if (frame) {
+      cancelAnimationFrame(frame);
+      flush();
+    }
     drag = undefined;
   });
   grip.addEventListener('keydown', (event) => {
@@ -53,7 +68,10 @@ function mountWorkspaceResize() {
   let lift = 0;
   function apply() {
     let remaining = grip.hidden ? 0 : lift;
-    if (!remaining && regions.every((r) => !r.hasAttribute('data-compressed') && !r.inert && !r.style.blockSize))
+    if (
+      !remaining &&
+      regions.every((r) => !r.hasAttribute('data-compressed') && !r.inert && !r.style.blockSize)
+    )
       return;
     // Measure every region before writing sizes so the loop forces one layout, not one per region.
     const sizes = regions.map(height);
@@ -159,7 +177,20 @@ export function mountPaperPractice({ entries, sources, onSelect, onLibrary, onIn
     previewHeight,
     writingHeight,
     previewObserver,
-    mountedInk;
+    mountedInk,
+    mountedZoom;
+  const prefetchedPages = new Set();
+  const prefetchPage = (src) => {
+    if (!src || prefetchedPages.has(src)) return;
+    prefetchedPages.add(src);
+    const run = () => {
+      const preload = new Image();
+      preload.decoding = 'async';
+      preload.src = src;
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 500 });
+    else setTimeout(run, 80);
+  };
   function previewResize(target, wrap, writingSheet) {
     const grip = document.createElement('div');
     grip.className = 'paper-preview-resize';
@@ -229,6 +260,8 @@ export function mountPaperPractice({ entries, sources, onSelect, onLibrary, onIn
     previewObserver?.disconnect();
     mountedInk?.destroy();
     mountedInk = null;
+    mountedZoom?.destroy?.();
+    mountedZoom = null;
     delete target.dataset.previewResized;
     modeSlot.replaceChildren();
     openMarking.hidden = true;
@@ -366,10 +399,14 @@ export function mountPaperPractice({ entries, sources, onSelect, onLibrary, onIn
       wrap.tabIndex = 0;
       wrap.setAttribute('role', 'region');
       wrap.setAttribute('aria-label', '原卷页图');
+      let nextSrc = '';
       const image = document.createElement('img');
       image.id = 'practice-image';
       image.decoding = 'async';
       image.fetchPriority = 'high';
+      image.addEventListener('load', () => {
+        if (nextSrc) prefetchPage(nextSrc);
+      });
       const error = document.createElement('p');
       error.hidden = true;
       error.textContent = '题页未能载入，请换页重试。';
@@ -429,6 +466,12 @@ export function mountPaperPractice({ entries, sources, onSelect, onLibrary, onIn
           source === original && writing?.originals?.find((p) => p.key === source.id + ':' + page);
         image.src = frozen ? '/api/books/master/' + frozen.master : scan.src;
         image.alt = `${source.name} 第 ${page} 页`;
+        const nextScan = source.pages[page];
+        if (nextScan) {
+          const nextFrozen =
+            source === original && writing?.originals?.find((p) => p.key === source.id + ':' + (page + 1));
+          nextSrc = nextFrozen ? '/api/books/master/' + nextFrozen.master : nextScan.src;
+        } else nextSrc = '';
         if (source.role === 'marking' && phase === 'review') onReference?.(paper);
         const frozenBook = writing?.originals || bookFor(paper)?.pages;
         const writable =
@@ -550,7 +593,8 @@ export function mountPaperPractice({ entries, sources, onSelect, onLibrary, onIn
         const modes = details.querySelector('.paper-answer-modes');
         header.append(summary, toolbar);
         if (modes) {
-          modes.prepend(mountPaperZoom(wrap, stage, zoom));
+          mountedZoom = mountPaperZoom(wrap, stage, zoom);
+          modes.prepend(mountedZoom);
           header.append(modes);
         }
         details.append(header, notice);

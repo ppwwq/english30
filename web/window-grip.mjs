@@ -6,7 +6,16 @@ const arrowSteps = new Map([
 ]);
 
 export function bindWindowGrip(handle, { read, change, active = () => true }) {
-  let start;
+  let start,
+    frame = 0,
+    pending = null;
+  const flush = () => {
+    frame = 0;
+    if (!pending || !start) return;
+    const delta = pending;
+    pending = null;
+    change(start.box, delta.dx, delta.dy);
+  };
   handle.onpointerdown = (event) => {
     if (!active() || !event.isPrimary || event.button !== 0) return;
     event.preventDefault();
@@ -15,10 +24,17 @@ export function bindWindowGrip(handle, { read, change, active = () => true }) {
     handle.setPointerCapture(event.pointerId);
   };
   handle.onpointermove = (event) => {
-    if (event.pointerId === start?.id) change(start.box, event.clientX - start.x, event.clientY - start.y);
+    if (event.pointerId !== start?.id) return;
+    pending = { dx: event.clientX - start.x, dy: event.clientY - start.y };
+    if (!frame) frame = requestAnimationFrame(flush);
   };
   handle.onlostpointercapture = () => {
+    if (frame) {
+      cancelAnimationFrame(frame);
+      flush();
+    }
     start = null;
+    pending = null;
   };
   handle.onkeydown = (event) => {
     const step = arrowSteps.get(event.key);

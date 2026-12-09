@@ -25,7 +25,7 @@ function ensureLens() {
       lensMod = mod;
       new MutationObserver(() => mod.invalidateAll()).observe(document.documentElement, {
         attributes: true,
-        attributeFilter: ['style', 'data-backdrop', 'data-backdrop-motion'],
+        attributeFilter: ['data-theme', 'data-backdrop', 'data-backdrop-motion'],
       });
     })
     .catch(() => {
@@ -171,7 +171,8 @@ for (const track of tracks) {
       h = dt / steps;
     const omegaL = movingRight ? a.trailOmega : a.leadOmega;
     const omegaR = movingRight ? a.leadOmega : a.trailOmega;
-    const activeMotion = Math.abs(left - a.l) + Math.abs(right - a.r) > 1.5 || Math.abs(vl) + Math.abs(vr) > 25;
+    const activeMotion =
+      Math.abs(left - a.l) + Math.abs(right - a.r) > 1.5 || Math.abs(vl) + Math.abs(vr) > 25;
     const lensTarget = activeMotion ? 1 : 0;
     for (let i = 0; i < steps; i++) {
       [left, vl] = integrateSpring(left, vl, a.l, omegaL, a.zeta, h);

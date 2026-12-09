@@ -50,8 +50,15 @@ function createNavIcon(kind) {
   svg.setAttribute('stroke-linejoin', 'round');
   svg.setAttribute('aria-hidden', 'true');
   const paths = {
-    listening: ['M4 14v-2a8 8 0 0 1 16 0v2', 'M4 14a2 2 0 0 0 2 2h1v-5H6a2 2 0 0 0-2 2z', 'M20 14a2 2 0 0 1-2 2h-1v-5h1a2 2 0 0 1 2 2z'],
-    reading: ['M2 6.5A2.5 2.5 0 0 1 4.5 4H12v16H4.5A2.5 2.5 0 0 0 2 22z', 'M22 6.5A2.5 2.5 0 0 0 19.5 4H12v16h7.5a2.5 2.5 0 0 1 2.5 2z'],
+    listening: [
+      'M4 14v-2a8 8 0 0 1 16 0v2',
+      'M4 14a2 2 0 0 0 2 2h1v-5H6a2 2 0 0 0-2 2z',
+      'M20 14a2 2 0 0 1-2 2h-1v-5h1a2 2 0 0 1 2 2z',
+    ],
+    reading: [
+      'M2 6.5A2.5 2.5 0 0 1 4.5 4H12v16H4.5A2.5 2.5 0 0 0 2 22z',
+      'M22 6.5A2.5 2.5 0 0 0 19.5 4H12v16h7.5a2.5 2.5 0 0 1 2.5 2z',
+    ],
     writing: ['M12 20h9', 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'],
     library: ['M4 6h16', 'M4 12h16', 'M4 18h10'],
     account: ['M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', 'M5 20c.8-3.8 3.3-5.8 7-5.8s6.2 2 7 5.8'],
@@ -356,10 +363,7 @@ export function openSiteDrawer(dialog, body, getContext) {
     }
 
     const nextGroupId = targetBtn.dataset.navGroup;
-    const canAnimate =
-      animate &&
-      !reduceMotion.matches &&
-      typeof Element.prototype.animate === 'function';
+    const canAnimate = animate && !reduceMotion.matches && typeof Element.prototype.animate === 'function';
 
     if (!canAnimate) {
       for (const gid of groupPlates.keys()) {
@@ -414,10 +418,10 @@ export function openSiteDrawer(dialog, body, getContext) {
         const opId = nextOpId(gid);
         plate.style.transform = `translate3d(0, ${holdY}px, 0)`;
         plate.style.opacity = '0';
-        const outAnim = plate.animate(
-          [{ opacity: fromOp }, { opacity: 0 }],
-          { duration: 140, easing: 'ease-out' },
-        );
+        const outAnim = plate.animate([{ opacity: fromOp }, { opacity: 0 }], {
+          duration: 140,
+          easing: 'ease-out',
+        });
         groupAnims.set(gid, outAnim);
         outAnim.addEventListener('finish', () => {
           if (plateOps.get(gid) === opId && activeGroupId !== gid) {
@@ -438,10 +442,10 @@ export function openSiteDrawer(dialog, body, getContext) {
       nextPlate.style.height = `${h}px`;
       nextPlate.style.transform = `translate3d(0, ${y}px, 0)`;
       nextPlate.style.opacity = '1';
-      const inAnim = nextPlate.animate(
-        [{ opacity: startOp }, { opacity: 1 }],
-        { duration: 160, easing: 'ease-out' },
-      );
+      const inAnim = nextPlate.animate([{ opacity: startOp }, { opacity: 1 }], {
+        duration: 160,
+        easing: 'ease-out',
+      });
       groupAnims.set(nextGroupId, inAnim);
       inAnim.addEventListener('finish', () => {
         if (plateOps.get(nextGroupId) === opId) groupAnims.delete(nextGroupId);
@@ -586,8 +590,9 @@ export function openSiteDrawer(dialog, body, getContext) {
         PAPER_FIELDS.slice(0, index + 1).every((f) => String(e[f]) === paperSelects[f].value),
       );
       paperSelected =
-        candidates.find((e) => PAPER_FIELDS.slice(index + 1).every((f) => String(e[f]) === String(previous[f]))) ||
-        candidates[0];
+        candidates.find((e) =>
+          PAPER_FIELDS.slice(index + 1).every((f) => String(e[f]) === String(previous[f])),
+        ) || candidates[0];
       renderPaperSelects();
       if (isListeningPapersView() && getContext?.()?.openLesson) {
         paperBusy = true;
@@ -638,7 +643,9 @@ export function openSiteDrawer(dialog, body, getContext) {
       .then((data) => {
         paperEntries = (data.lessons || []).filter((e) => !e.missingAudio);
         paperSelected =
-          paperEntries.find((e) => e.year === 2025 && e.part === 'A' && e.task === 1) || paperEntries[0] || null;
+          paperEntries.find((e) => e.year === 2025 && e.part === 'A' && e.task === 1) ||
+          paperEntries[0] ||
+          null;
         return paperEntries;
       })
       .catch((error) => {
@@ -796,10 +803,7 @@ export function openSiteDrawer(dialog, body, getContext) {
         liveY &&
         paperEntries.find(
           (e) =>
-            String(e.year) === liveY &&
-            e.variant === liveV &&
-            e.part === liveP &&
-            String(e.task) === liveT,
+            String(e.year) === liveY && e.variant === liveV && e.part === liveP && String(e.task) === liveT,
         );
       if (liveMatch) paperSelected = liveMatch;
     }
@@ -818,6 +822,7 @@ export function openSiteDrawer(dialog, body, getContext) {
   body._syncDrawer = syncDrawer;
   window.addEventListener('english30-account-change', syncAccountUI);
   window.addEventListener('hashchange', () => {
+    if (!dialog.open) return;
     syncNavUI({ animate: false });
     void syncPaperUI();
   });

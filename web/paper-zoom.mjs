@@ -83,6 +83,7 @@ export function mountPaperZoom(wrap, stage, trigger, panelId = 'paper-zoom-panel
     },
     { passive: false },
   );
+  control.destroy = () => toggle(false);
   return control;
 }
 
@@ -90,9 +91,16 @@ export function mountPaperGestures(wrap, stage, zoom) {
   wrap.classList.add('paper-zoomable');
   const fingers = new Map();
   let pinch = null,
+    pinchFrame = 0,
     consume = false,
     pan = null,
     pen = null;
+  function flushPinch() {
+    pinchFrame = 0;
+    if (!pinch || fingers.size !== 2) return;
+    const p = pair();
+    zoom.set((pinch.percent * p.d) / pinch.distance, p.x, p.y, pinch.anchor);
+  }
   function pair() {
     const [a, b] = fingers.values();
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
@@ -168,8 +176,7 @@ export function mountPaperGestures(wrap, stage, zoom) {
       if (!fingers.has(e.pointerId)) return;
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pinch && fingers.size === 2) {
-        const p = pair();
-        zoom.set((pinch.percent * p.d) / pinch.distance, p.x, p.y, pinch.anchor);
+        if (!pinchFrame) pinchFrame = requestAnimationFrame(flushPinch);
       }
       if (consume) block(e);
     },
@@ -183,7 +190,13 @@ export function mountPaperGestures(wrap, stage, zoom) {
     }
     if (!fingers.delete(e.pointerId)) return;
     if (consume) block(e);
-    if (fingers.size < 2) pinch = null;
+    if (fingers.size < 2) {
+      if (pinchFrame) {
+        cancelAnimationFrame(pinchFrame);
+        flushPinch();
+      }
+      pinch = null;
+    }
     if (!fingers.size) consume = false;
   }
   for (const name of ['pointerup', 'pointercancel']) wrap.addEventListener(name, end, true);

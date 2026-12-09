@@ -1326,24 +1326,31 @@ function updatePlayback() {
   const subtitleTime = time - (session.timingOffset || 0);
   const word = wordAtTime(lesson, subtitleTime);
   const wordChanged = activeWord !== word?.id;
+  const sentence = lesson.sentences.find((s) => subtitleTime >= s.start && subtitleTime < s.end);
+  const sentenceChanged = activeSentence !== sentence?.id;
+  const nextSentenceNode = sentenceChanged ? sentenceElements.get(sentence?.id || null) : null;
+  let scrollTopTarget = null;
+  if (sentenceChanged && follow && nextSentenceNode) {
+    const target = $('transcript');
+    scrollTopTarget = Math.max(
+      0,
+      nextSentenceNode.getBoundingClientRect().top -
+        target.getBoundingClientRect().top +
+        target.scrollTop -
+        50,
+    );
+  }
   if (wordChanged) {
     wordElements.get(activeWord)?.classList.remove('is-playing');
     activeWord = word?.id || null;
     wordElements.get(activeWord)?.classList.add('is-playing');
   }
-  const sentence = lesson.sentences.find((s) => subtitleTime >= s.start && subtitleTime < s.end);
-  if (activeSentence !== sentence?.id) {
+  if (sentenceChanged) {
     sentenceElements.get(activeSentence)?.classList.remove('is-current');
     activeSentence = sentence?.id || null;
-    const node = sentenceElements.get(activeSentence);
-    node?.classList.add('is-current');
-    if (follow && node) {
-      const target = $('transcript');
-      const top = node.getBoundingClientRect().top - target.getBoundingClientRect().top + target.scrollTop;
-      target.scrollTo({
-        top: Math.max(0, top - 50),
-        behavior: 'instant',
-      });
+    nextSentenceNode?.classList.add('is-current');
+    if (scrollTopTarget !== null) {
+      $('transcript').scrollTo({ top: scrollTopTarget, behavior: 'instant' });
     }
   }
   if (follow && wordChanged && word && transcriptWindow.open) {
