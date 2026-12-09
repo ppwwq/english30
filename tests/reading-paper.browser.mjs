@@ -53,18 +53,17 @@ try {
   assert.equal(await submit.isDisabled(), true);
   assert.equal(await compare.count(), 0);
   assert.equal(await windows.count(), 0);
-  assert.ok(!requests.some((url) => url.endsWith('/reading-paper-text.json')));
+  assert.ok(!requests.some((url) => url.includes('/reading-paper-text/')));
   const articleText = article.getByRole('button', { name: '阅读原文文字版' });
   const articleRegion = article.getByRole('region', { name: '阅读原文文字版' });
-  await page.route(
-    '**/reading-paper-text.json',
-    (route) => route.fulfill({ status: 503 }),
-    { times: 1 },
-  );
+  await page.route('**/reading-paper-text/*.json', (route) => route.fulfill({ status: 503 }), { times: 1 });
   await articleText.press('Enter');
   assert.equal(await articleRegion.evaluate((node) => document.activeElement === node), true);
   await article.getByRole('button', { name: '重试', exact: true }).press('Enter');
-  await article.getByText(/Celebrity Gossip/).first().waitFor();
+  await article
+    .getByText(/Celebrity Gossip/)
+    .first()
+    .waitFor();
   assert.equal(await articleRegion.evaluate((node) => document.activeElement === node), true);
   await page.keyboard.press('PageDown');
   await page.waitForFunction(() => document.activeElement.scrollTop > 0);

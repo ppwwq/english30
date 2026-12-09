@@ -98,3 +98,15 @@ test('2.4 audio Range response uses zero-copy subarray instead of ArrayBuffer.sl
   assert.doesNotMatch(source, /bytes\.slice\(/);
   assert.match(source, /subarray\(/);
 });
+
+test('3.1 hashed paper audio gets immutable Cache-Control, health gets nosniff, and web/_headers covers pages and audio', async () => {
+  const { readFileSync } = await import('node:fs');
+  const call = fixture();
+  const audio = await call('/papers/audio/test.mp3', { headers: { Range: 'bytes=0-1' } });
+  assert.match(audio.headers.get('Cache-Control') || '', /immutable/);
+  const health = await call('/api/health');
+  assert.equal(health.headers.get('X-Content-Type-Options'), 'nosniff');
+  const headersFile = readFileSync(new URL('../web/_headers', import.meta.url), 'utf8');
+  assert.match(headersFile, /\/papers\/pages\/\*[\s\S]*?immutable/);
+  assert.match(headersFile, /\/papers\/audio\/\*[\s\S]*?immutable/);
+});

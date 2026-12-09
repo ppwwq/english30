@@ -27,6 +27,9 @@ async function handleAudioRequest(request, env, path) {
   if (source.status !== 200) return source;
   const headers = new Headers(source.headers);
   headers.set('Accept-Ranges', 'bytes');
+  headers.set('X-Content-Type-Options', 'nosniff');
+  if (path.startsWith('/papers/audio/') && !headers.has('Cache-Control'))
+    headers.set('Cache-Control', 'public, max-age=31536000, immutable');
   if (request.method === 'HEAD') {
     if (verifyAudio) {
       const identity = await audioDigestHeaders(await source.arrayBuffer());
@@ -73,7 +76,7 @@ export default {
       if (path === '/api/health' && ['GET', 'HEAD'].includes(request.method)) {
         const response = Response.json(
           { ok: true, release: env.RELEASE },
-          { headers: { 'Cache-Control': 'no-store' } },
+          { headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } },
         );
         return request.method === 'HEAD' ? new Response(null, response) : response;
       }

@@ -1,12 +1,14 @@
 import http from 'node:http';
 import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
+import { createGzip } from 'node:zlib';
 import { accountPath } from './cloudflare/account-auth.mjs';
 import { audioDigestHeaders, wantsAudioDigest } from './cloudflare/audio-identity.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), 'web');
+const compressible = new Set(['.html', '.css', '.mjs', '.js', '.json', '.svg', '.webmanifest']);
 let accounts;
 const mime = {
   '.html': 'text/html; charset=utf-8',
@@ -79,14 +81,21 @@ const server = http.createServer(async (req, res) => {
     }
     const info = await stat(file);
     if (!info.isFile()) throw new Error('Not a file');
+    const ext = path.extname(file);
+    const etag = `"${info.size.toString(16)}-${Math.trunc(info.mtimeMs).toString(16)}"`;
     const headers = {
-      'Content-Type': mime[path.extname(file)] || 'application/octet-stream',
+      'Content-Type': mime[ext] || 'application/octet-stream',
       'Accept-Ranges': 'bytes',
       'Cache-Control': 'no-cache',
+      ETag: etag,
       'X-Content-Type-Options': 'nosniff',
     };
     if (wantsAudioDigest(req.method, pathname, req.headers['x-english30-verify-audio'])) {
       res.writeHead(200, { ...headers, ...(await audioDigestHeaders(await readFile(file))) });
+      return res.end();
+    }
+    if (!req.headers.range && req.headers['if-none-match'] === etag) {
+      res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
       return res.end();
     }
     let start = 0,
@@ -106,6 +115,23 @@ const server = http.createServer(async (req, res) => {
       }
       status = 206;
       headers['Content-Range'] = `bytes ${start}-${end}/${info.size}`;
+    }
+    const useGzip =
+      status === 200 &&
+      req.method === 'GET' &&
+      info.size >= 512 &&
+      compressible.has(ext) &&
+      /\bgzip\b/i.test(req.headers['accept-encoding'] || '');
+    if (useGzip) {
+      headers['Content-Encoding'] = 'gzip';
+      headers.Vary = 'Accept-Encoding';
+      res.writeHead(200, headers);
+      createReadStream(file)
+        .on('error', () => res.destroy())
+        .pipe(createGzip())
+        .on('error', () => res.destroy())
+        .pipe(res);
+      return;
     }
     headers['Content-Length'] = info.size === 0 ? 0 : end - start + 1;
     res.writeHead(status, headers);

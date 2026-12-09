@@ -997,6 +997,8 @@ export async function mountTraining({ host, bridge }) {
         link.rel = 'noopener';
         const img = create('img');
         img.src = actualTask.sourceImage;
+        img.loading = 'lazy';
+        img.decoding = 'async';
         img.alt =
           '2025 Paper 2 第 2 页原题：852 Teen Art Club，附绘画、摄影、陶艺和联系方式的宣传单。轻点查看完整原页。';
         link.append(img);
@@ -1452,11 +1454,7 @@ export async function mountTraining({ host, bridge }) {
     const section = create('section', 'training-statistics');
     section.append(
       create('h2', '', '已保存的练习记录'),
-      create(
-        'p',
-        'fine-print',
-        '仅统计已保存的作答。练习次数不代表 DSE 等级。',
-      ),
+      create('p', 'fine-print', '仅统计已保存的作答。练习次数不代表 DSE 等级。'),
     );
     const groups = [
       ['听力', summariseRecords(uniqueAttempts)],

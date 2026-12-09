@@ -15,24 +15,62 @@
     <link rel="stylesheet" href="./styles.css" />
     <link rel="stylesheet" href="./shell.css" />
     <template data-styles-for="account"><link rel="stylesheet" href="./account.css" /></template>
-    <template data-styles-for="today writing review"><link rel="stylesheet" href="./training.css" /></template>
+    <template data-styles-for="today writing review"
+      ><link rel="stylesheet" href="./training.css"
+    /></template>
     <template data-styles-for="reading integrated"><link rel="stylesheet" href="./reading.css" /></template>
     <template data-styles-for="reading-paper"><link rel="stylesheet" href="./reading-paper.css" /></template>
     <template data-styles-for="library"><link rel="stylesheet" href="./papers.css" /></template>
-    <template data-styles-for="listening library reading-paper account"><link rel="stylesheet" href="./paper-practice.css" /></template>
+    <template data-styles-for="listening library reading-paper account"
+      ><link rel="stylesheet" href="./paper-practice.css"
+    /></template>
     <template data-styles-for="listening"><link rel="stylesheet" href="./listening-screen.css" /></template>
-    <template data-styles-for="listening library"><link rel="stylesheet" href="./paper-preview-resize.css" /></template>
+    <template data-styles-for="listening library"
+      ><link rel="stylesheet" href="./paper-preview-resize.css"
+    /></template>
     <template data-styles-for="library"><link rel="stylesheet" href="./library-screen.css" /></template>
-    <template data-styles-for="today writing review reading integrated"><link rel="stylesheet" href="./study-screens.css" /></template>
+    <template data-styles-for="today writing review reading integrated"
+      ><link rel="stylesheet" href="./study-screens.css"
+    /></template>
     <link rel="stylesheet" href="./study-shell.css" />
     <template data-styles-for="listening"><link rel="stylesheet" href="./listening-controls.css" /></template>
     <link rel="stylesheet" href="./glass-surfaces.css" />
     <template data-modules-for="account"><link rel="modulepreload" href="./account-view.mjs" /></template>
-    <template data-modules-for="listening"><link rel="modulepreload" href="./app.mjs" /><link rel="modulepreload" href="./paper-practice.mjs" /><link rel="modulepreload" href="./paper-ink.mjs" /><link rel="modulepreload" href="./paper-ink-tools.mjs" /><link rel="modulepreload" href="./paper-study.mjs" /><link rel="modulepreload" href="./paper-zoom.mjs" /><link rel="modulepreload" href="./ui-motion.mjs" /></template>
-    <template data-modules-for="library"><link rel="modulepreload" href="./papers.mjs" /><link rel="modulepreload" href="./paper-core.mjs" /><link rel="modulepreload" href="./paper-player.mjs" /><link rel="modulepreload" href="./paper-study.mjs" /><link rel="modulepreload" href="./recording-source.mjs" /><link rel="modulepreload" href="./ui-motion.mjs" /></template>
-    <template data-modules-for="reading-paper"><link rel="modulepreload" href="./reading-paper.mjs" /><link rel="modulepreload" href="./reading-paper-catalogue.mjs" /><link rel="modulepreload" href="./reading-paper-windows.mjs" /><link rel="modulepreload" href="./paper-ink.mjs" /><link rel="modulepreload" href="./paper-ink-tools.mjs" /><link rel="modulepreload" href="./paper-zoom.mjs" /></template>
-    <template data-modules-for="reading integrated"><link rel="modulepreload" href="./reading.mjs" /></template>
-    <template data-modules-for="today writing review"><link rel="modulepreload" href="./training.mjs" /><link rel="modulepreload" href="./reading-paper-catalogue.mjs" /></template>
+    <template data-modules-for="listening"
+      ><link rel="modulepreload" href="./app.mjs" /><link
+        rel="modulepreload"
+        href="./paper-practice.mjs" /><link rel="modulepreload" href="./paper-ink.mjs" /><link
+        rel="modulepreload"
+        href="./paper-ink-tools.mjs" /><link rel="modulepreload" href="./paper-study.mjs" /><link
+        rel="modulepreload"
+        href="./paper-zoom.mjs" /><link rel="modulepreload" href="./ui-motion.mjs"
+    /></template>
+    <template data-modules-for="library"
+      ><link rel="modulepreload" href="./papers.mjs" /><link
+        rel="modulepreload"
+        href="./paper-core.mjs" /><link rel="modulepreload" href="./paper-player.mjs" /><link
+        rel="modulepreload"
+        href="./paper-study.mjs" /><link rel="modulepreload" href="./recording-source.mjs" /><link
+        rel="modulepreload"
+        href="./ui-motion.mjs"
+    /></template>
+    <template data-modules-for="reading-paper"
+      ><link rel="modulepreload" href="./reading-paper.mjs" /><link
+        rel="modulepreload"
+        href="./reading-paper-catalogue.mjs" /><link
+        rel="modulepreload"
+        href="./reading-paper-windows.mjs" /><link rel="modulepreload" href="./paper-ink.mjs" /><link
+        rel="modulepreload"
+        href="./paper-ink-tools.mjs" /><link rel="modulepreload" href="./paper-zoom.mjs"
+    /></template>
+    <template data-modules-for="reading integrated"
+      ><link rel="modulepreload" href="./reading.mjs"
+    /></template>
+    <template data-modules-for="today writing review"
+      ><link rel="modulepreload" href="./training.mjs" /><link
+        rel="modulepreload"
+        href="./reading-paper-catalogue.mjs"
+    /></template>
     <script>
       // Start public route assets and /api/account/me immediately after critical CSS is queued,
       // collapsing the multi-round-trip module/data waterfall without blocking first paint.
@@ -79,9 +117,18 @@
           './bootstrap.mjs',
           './theme.mjs',
           './account-session.mjs',
+          './view-loading.mjs',
+          './view-styles.mjs',
           './confirmation.mjs',
           './app-shell.mjs',
           './account-controller.mjs',
+          './account-scope.mjs',
+          './account-learning.mjs',
+          './account-queue.mjs',
+          './answer-books.mjs',
+          './paper-catalogue.mjs',
+          './reading-paper-storage.mjs',
+          './session-save.mjs',
           './training-core.mjs',
           './core.mjs',
           './paper-ink-geometry.mjs',
@@ -89,7 +136,8 @@
           addModule(href);
         for (const group of document.querySelectorAll('template[data-modules-for]')) {
           if (!group.dataset.modulesFor.split(' ').includes(view)) continue;
-          for (const source of group.content.querySelectorAll('link')) document.head.append(source.cloneNode());
+          for (const source of group.content.querySelectorAll('link'))
+            document.head.append(source.cloneNode());
         }
         try {
           const rawBackdrop = localStorage.getItem('english30-backdrop-v1');
@@ -97,8 +145,7 @@
             const saved = JSON.parse(rawBackdrop);
             const hexOk = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v.trim());
             const preset = typeof saved?.preset === 'string' ? saved.preset : 'default';
-            const motion =
-              saved?.motion === 'gentle' || saved?.motion === 'static' ? saved.motion : 'flow';
+            const motion = saved?.motion === 'gentle' || saved?.motion === 'static' ? saved.motion : 'flow';
             const base = hexOk(saved?.base) ? saved.base.trim().toUpperCase() : '#E8EFF6';
             const a = hexOk(saved?.a) ? saved.a.trim().toUpperCase() : '';
             const b = hexOk(saved?.b) ? saved.b.trim().toUpperCase() : '';
@@ -177,21 +224,21 @@
           title="切换深色模式"
           aria-pressed="false"
         >
-          <svg
-            class="theme-icon"
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            aria-hidden="true"
-          >
+          <svg class="theme-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <defs>
               <mask id="theme-moon-mask">
                 <rect x="0" y="0" width="24" height="24" fill="#fff" />
                 <circle class="theme-moon-cutout" cx="24" cy="9" r="6" fill="#000" />
               </mask>
             </defs>
-            <circle class="theme-sun-core" cx="12" cy="12" r="5" fill="currentColor" mask="url(#theme-moon-mask)" />
+            <circle
+              class="theme-sun-core"
+              cx="12"
+              cy="12"
+              r="5"
+              fill="currentColor"
+              mask="url(#theme-moon-mask)"
+            />
             <g class="theme-sun-rays" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
               <line x1="12" y1="2.2" x2="12" y2="4.4" />
               <line x1="12" y1="19.6" x2="12" y2="21.8" />

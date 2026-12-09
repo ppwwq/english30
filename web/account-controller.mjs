@@ -741,14 +741,19 @@ export function createAccountController({ studyStore, enterPaper, enterReading, 
     async init() {
       if (!user || initialized) return;
       initialized = true;
-      const sync = () => {
-        if (!document.hidden && !expired && pageHasAccount()) void restoreLearning(false).catch(() => {});
+      let lastSync = 0;
+      const sync = (force = false) => {
+        if (document.hidden || expired || !pageHasAccount()) return;
+        const now = Date.now();
+        if (!force && now - lastSync < 1000) return;
+        lastSync = now;
+        void restoreLearning(false).catch(() => {});
       };
-      window.addEventListener('focus', sync);
-      window.addEventListener('online', sync);
+      window.addEventListener('focus', () => sync());
+      window.addEventListener('online', () => sync(true));
       window.addEventListener('english30-account-expired', markExpired);
-      document.addEventListener('visibilitychange', sync);
-      setInterval(sync, 60_000);
+      document.addEventListener('visibilitychange', () => sync());
+      setInterval(() => sync(), 60_000);
       await counts();
       void restoreLearning(false).catch(() => {});
       if (binding?.version && !pending) {
@@ -757,7 +762,6 @@ export function createAccountController({ studyStore, enterPaper, enterReading, 
           if (binding?.id === m.id) workspace = m;
         } catch {}
       }
-      await loadBooks().catch(() => {});
     },
     list: () => api('/api/papers'),
     versions: (id) => api('/api/papers/' + id + '/versions'),

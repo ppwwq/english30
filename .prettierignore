@@ -1,6 +1,11 @@
 web/lessons/
 web/papers/practice/
+web/papers/sessions/
+web/papers/catalogue.json
+web/papers/practice-catalogue.json
+web/papers/practice-audio.json
 web/papers/answer-books.json
+web/content/reading-paper-text/
 web/vendor/perfect-freehand/
 package-lock.json
 .openai/

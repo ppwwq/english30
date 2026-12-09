@@ -18,19 +18,23 @@ const variants = { exam: '正式卷', practice: 'Practice Paper', sample: 'Sampl
 const titles = { text: '阅读原文', question: '题答卷', mixed: '阅读原卷', reference: '评分参考' };
 const taskKey = (paper, part) => `reading-paper:${paper.year}-${paper.variant}:${part.id}`;
 const readingErrors = ['定位不到依据', '理解有误', '答案不完整', '用词或拼写', '其他'];
-let pageText;
+const pageTextCache = new Map();
 
-function loadPageText() {
-  pageText ??= fetch(new URL('./content/reading-paper-text.json', import.meta.url))
-    .then((response) => {
-      if (!response.ok) throw new Error('文字版未能载入。');
-      return response.json();
-    })
-    .catch((error) => {
-      pageText = null;
-      throw error;
-    });
-  return pageText;
+function loadPageText(sourceId) {
+  if (!pageTextCache.has(sourceId)) {
+    const req = fetch(new URL(`./content/reading-paper-text/${sourceId}.json`, import.meta.url))
+      .then((response) => {
+        if (response.status === 404) return {};
+        if (!response.ok) throw new Error('文字版未能载入。');
+        return response.json();
+      })
+      .catch((error) => {
+        pageTextCache.delete(sourceId);
+        throw error;
+      });
+    pageTextCache.set(sourceId, req);
+  }
+  return pageTextCache.get(sourceId);
 }
 
 function button(text, action, className = 'button-secondary') {
@@ -115,7 +119,8 @@ function createDocument(kind) {
     textStatus.hidden = false;
     textStatus.textContent = '正在载入本页文字…';
     try {
-      const data = await loadPageText();
+      const sourceId = page.id.split(':')[0];
+      const data = await loadPageText(sourceId);
       if (!textVisible || page !== pages[index]) return;
       const value = data[page.id];
       if (!value) {
@@ -123,11 +128,13 @@ function createDocument(kind) {
         return;
       }
       const paragraphs = value.replaceAll('\r\n', '\n').split(/\n[ \t]*\n+/);
-      textContent.replaceChildren(...paragraphs.map((block) => {
-        const paragraph = document.createElement('p');
-        paragraph.textContent = block;
-        return paragraph;
-      }));
+      textContent.replaceChildren(
+        ...paragraphs.map((block) => {
+          const paragraph = document.createElement('p');
+          paragraph.textContent = block;
+          return paragraph;
+        }),
+      );
       textStatus.hidden = true;
     } catch {
       if (!textVisible || page !== pages[index]) return;

@@ -186,21 +186,13 @@ entries.sort((a, b) => b.year - a.year || a.variant.localeCompare(b.variant) || 
 const result = { schemaVersion: 1, lessons: entries };
 await writeFile(
   join(web, 'papers', 'practice-audio.json'),
-  `${JSON.stringify(
-    {
-      schemaVersion: 1,
-      audio: [...audio].map(([src, { reused, ...measurement }]) => ({ src, ...measurement })),
-    },
-    null,
-    2,
-  )}\n`,
+  JSON.stringify({
+    schemaVersion: 1,
+    audio: [...audio].map(([src, { reused, ...measurement }]) => ({ src, ...measurement })),
+  }),
   'utf8',
 );
-await writeFile(
-  join(web, 'papers', 'practice-catalogue.json'),
-  `${JSON.stringify(result, null, 2)}\n`,
-  'utf8',
-);
+await writeFile(join(web, 'papers', 'practice-catalogue.json'), JSON.stringify(result), 'utf8');
 console.log(
   JSON.stringify({
     lessons: entries.filter((entry) => !entry.missingAudio).length,

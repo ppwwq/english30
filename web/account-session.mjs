@@ -141,7 +141,24 @@ export async function resolveAccountIdentity() {
     }
     const early = globalThis.__e30Me;
     delete globalThis.__e30Me;
-    const response = await (early || fetch('/api/account/me', { cache: 'no-store', signal: AbortSignal.timeout(5000) }));
+    const fetchMe = () =>
+      early || fetch('/api/account/me', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    // Guests with no local owner mount immediately and reconcile cookie state in the background.
+    if (!state.owner) {
+      forgetTab();
+      void fetchMe()
+        .then(async (response) => {
+          if (!response.ok) return;
+          const found = (await response.json()).user;
+          if (!found || device().epoch !== pageEpoch) return;
+          const next = changeDevice(found.id, false, found.name);
+          rememberTab(found, next.epoch);
+          location.reload();
+        })
+        .catch(() => {});
+      return { user: null, offline: false };
+    }
+    const response = await fetchMe();
     if (!response.ok) throw Error('offline');
     ({ user } = await response.json());
     if (device().epoch !== pageEpoch) return { user: null, offline: true };
